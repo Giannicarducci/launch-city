@@ -55,6 +55,7 @@ const Room=(()=>{
    return AI.run(s,{group:true,title:name(a)+' and '+name(b)+' are talking…',
     system:'Write a conversation between the two speakers. The only topic is the PM’s new proposal. In first, the first speaker names a concrete object or process from the proposed solution and describes how THAT solution could fail. In second, the other person addresses the first speaker by name and explains who will test the proposal and how the risk could be contained. Do not change the subject. Use first person, under 35 words each. No speaker labels. No new facts, approvals, dates or claims of completed actions. Discuss a hypothetical proposal, do not carry it out.',
     input:{context:'Afterglow is a ticketing startup. The PM has one week and ten team-days. Mirage wants faster entry on Friday.',firstSpeaker:speaker(a),secondSpeaker:speaker(b),vipStatus:s.vip,knownEvidence:Object.values(s.ev).filter(v=>![a,b].includes('val')||['Val Santos','Camila Torres'].includes(v.source)).slice(-5).map(v=>v.body),prior,proposal:text,task:'Debate a specific detail of THIS proposal, repeating one distinctive noun from it.'},schema:{first:name(a)+' speaking about the proposed solution',second:name(b)+' answering '+name(a)}},r=>{
+    if(typeof Agents!=='undefined')Agents.reserve(s,[a,b],10)
     if(!G.spend(10,'Convened '+name(a)+' and '+name(b),text))return
     post(s,'custom',name(a)+' + '+name(b),a,b,r?.first||people[a][1],r?.second||name(a)+', I hear you. '+people[b][1],r?'AI':'Guided',text)
     s.roomDraft.text='';s.met[a]=s.met[b]=true;G.modal('room')

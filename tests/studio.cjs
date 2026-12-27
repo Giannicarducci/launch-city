@@ -12,7 +12,7 @@ const box={
   Bundles:{pdf:async()=>('A customer interviewed the product manager about why checkout on mobile failed. ').repeat(100)}
 };
 box.window=box;vm.createContext(box);
-for(const f of ['casesA','casesB','studio'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../dist/'+f+'.js'),'utf8'),box);
+for(const f of ['casesA','casesB','studio'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../archived/studio/'+f+'.js'),'utf8'),box);
 function view(){return box.Studio.view(s)}
 function act(a,id=''){box.Studio.act('studio-'+a,id,s);return view()}
 function set(k,key,value){events.input({target:{dataset:{[k]:key},value}})}

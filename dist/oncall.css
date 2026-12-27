@@ -194,3 +194,13 @@
  .game.inApp:has(.oc-night){isolation:isolate;background:#0a1024}
  .game.inApp:has(.oc-night):before{position:absolute;content:'';inset:0;z-index:-1;transform:scaleX(-1);background:linear-gradient(180deg,#0a1128a6,transparent 23%,#05102336 45%,#060d22f5),linear-gradient(90deg,#100b3769,transparent 70%),var(--lc-mirage) center 34%/cover no-repeat}
 }
+
+.oc-capacity,.oc-readback,.oc-order{color:#cde0eb;font-size:14px;line-height:1.4}
+.oc-capacity{padding:8px 12px;border:1px solid #88b9ca4d;background:#092132ab;border-radius:10px}
+.oc-capacity b,.oc-readback.oc-understood{color:var(--mint)}
+.oc-capacity p,.oc-readback{color:var(--gold)}
+.oc-capacity p{margin-top:6px}
+.oc-order{border-left:2px solid #79f4d5;padding-left:10px}
+.oc-readback{margin:7px 0}
+
+.oc-edit-note{font-size:12px;color:#b5ccdc;line-height:1.4;margin-top:-8px}

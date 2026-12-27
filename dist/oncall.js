@@ -30,9 +30,12 @@ const OnCall=(()=>{
       monitor:['The queue stalls',unsettled],
       fix:['A buyer hesitates',f.dupes||gap?unsettled:'Your extra payment lane pulls a host away from ticket checks. Checkout was already working.'],
       reconcile:['A guest is still waiting',unsettled],
-      other:d?.release==='pause'&&f.dupes?['The patch is on hold','Nobody is looking after the six people who were charged twice.']:null
+      other:d?.retry?['Val blocks a repeat payment','The guests have already tried to pay. Staff need to verify the original order before taking another payment.']:d?.release==='pause'&&f.dupes?['The patch is on hold','Nobody is looking after the six people who were charged twice.']:null
     })[s.plan.friday]||['The host calls back','Val needs a safe fallback for the next person in line.']
-    return {title:pair[0],text:pair[1],tone:f.ok?'win':'alert'}
+    const trade=f.impact
+    const report=f.dupes?' '+trade.closures+' of 6 charges reviewed by 8 PM. '+trade.open+' pending. '+trade.schedule.estimate:
+      ' Door wait · '+trade.wait+' min. '+trade.backlog+' routine cases pending.'
+    return {title:pair[0],text:pair[1]+report,tone:f.ok?'win':'alert'}
   }
   function line(s,api){
     const p=s.plan,k=stage(s)
@@ -41,7 +44,11 @@ const OnCall=(()=>{
     if(k==='week')return ['sofia',p.responses.reply?.text||api.actor(s,'reply',p.reply)]
     if(k==='friday'){
       const f=api.followup(s)
-      return ['val',f.dupes?'A guest just showed me two charges for one ticket. I need your call.':f.paid!==f.logged?'Paid guests are missing from my app. My team needs a list we can trust.':f.paid===1200?'Another phone froze at checkout. I’ve got guests waiting out here.':f.host?'The guest list is ready. Give me the green light for tonight.':'We open in twenty minutes. Tell my team how to handle the next guest.']
+      return ['val',f.dupes?'A guest just showed me two charges for one ticket. I need your call.':
+        f.paid!==f.logged?'The bank and app counts disagree. Which list should my team trust at eight?':
+        f.paid===1200?'Another phone froze at checkout. I’ve got guests waiting out here.':
+        f.host?'The pilot list is ready. What stays live, and who checks the next order?':
+        'We open in twenty minutes. Tell my team how to handle the next guest.']
     }
     return ['val',p.responses.friday?.text||outcome(s,api).text]
   }
@@ -50,8 +57,11 @@ const OnCall=(()=>{
     const typed=s.plan.typing[k]||''
     const hint={handoff:'Tell Sales and Val what to expect.',reply:'Give Marcus a weekly figure or a verification plan.',friday:'Tell Val what to do and who should act.'}[k]
     const ai=typeof AI!=='undefined'&&AI.ready?.()
+    const read=window.Plan.sceneAPI.interpret(k,typed)
     return '<div class="oc-write"><label><span>In your words</span><small>'+esc(ai?AI.label():'Guided interpretation')+'</small></label>'+
       '<textarea aria-label="'+esc(hint)+'" data-reply="'+k+'" rows="2" maxlength="900" placeholder="'+esc(hint)+'">'+esc(typed)+'</textarea>'+
+      '<div class="oc-readback'+(read.code?' oc-understood':'')+'" data-readback="'+k+'" aria-live="polite">'+(read.code?'Heard · ':'')+esc(read.preview)+'</div>'+
+      '<small class="oc-edit-note">Edit this interpretation by changing your words. Only sending a clear instruction counts.</small>'+
       (typeof Mic!=='undefined'?Mic.panel('decision'):'')+
       '<div class="oc-actions">'+(!s.independent?btn('type',k,'Use controls','oc-text'):'')+
       '<button type="button" class="btn" data-a="plan-speak" data-id="'+k+'">'+ic('send')+label(k)+'</button></div></div>'
@@ -100,24 +110,24 @@ const OnCall=(()=>{
       '<div class="oc-plot">'+(counts?row('Previous',100,'1,500')+row('Latest',(1500-gap)/15,num(1500-gap)):'<span>App events fell by 300</span>')+'</div>'+
       '<div class="oc-math"><div><small>'+ (payments?'Orders':'Events')+'</small><b>'+(gap?'−300':'0')+'</b></div><i>×</i><label><small>Fee per order</small>'+
       '<span>$<input type="text" inputmode="decimal" maxlength="7" aria-label="Fee per order in dollars" data-oc-rate="true" placeholder="0.00" value="'+esc(d.rate)+'"></span></label><i>=</i>'+
-      '<div><small>Weekly</small><b class="oc-sum" aria-live="polite">'+display+'</b></div></div>'+
+      '<div><small>Change</small><b class="oc-sum" aria-live="polite">'+display+'</b></div></div>'+
       (known?'':'<small class="oc-hint">Payment records unavailable. This estimate uses app events.</small>')+
       actions(s,'reply','Send to Marcus',btn('hold','reply','Hold for Finance','oc-text'))
   }
   function week(s,api){
-    const p=s.plan,quote=live(s).forecast
-    const status=p.reply==='ask'?'Forecast on hold':quote?'Update sent · '+(quote.change?'−':'')+'$'+num(quote.change)+'/wk':'Update sent'
+    const p=s.plan,quote=live(s).forecast,effects=api.impact(s)
+    const status=p.reply==='unknown'?'Unverified forecast':p.reply==='ask'?'Forecast on hold':quote?.change!=null?'Fee change · '+(quote.change?'−':'')+'$'+num(quote.change)+'/wk':'Update sent'
     return '<div class="oc-kicker">'+ic('bolt')+' Tuesday – Friday</div><div class="oc-head oc-shipped"><h2>This week’s work</h2><span>'+status+'</span></div>'+
       '<div class="oc-week">'+api.jobs(p).map((j,i)=>{
         const valid=api.feasible(j)&&!(j.effect==='pilot'&&p.handoff!=='clarify')
         return '<div style="--idx:'+i+'"><span>'+ic(valid?'check':'alert')+'</span><div><strong>'+esc(j.title)+'</strong><small>'+esc(j.effect==='pilot'&&!valid&&api.feasible(j)?'Mirage never got a clear commitment. The trial is off.':api.observed(j))+'</small></div></div>'
-      }).join('')+'</div><button type="button" class="btn oc-go" data-a="plan-finish" data-id="">'+ic('pin')+' Go to Mirage</button>'
+      }).join('')+'</div><div class="oc-capacity">'+
+        '<b>'+effects.recovery+'</b> review slots &nbsp; · &nbsp; <b>'+effects.insights+'</b> interviews &nbsp; · &nbsp; <b>'+effects.bugs+'</b> urgent bugs open'+
+        (effects.waste?'<p>'+esc(effects.issues.join(' '))+'</p>':'')+'</div><button type="button" class="btn oc-go" data-a="plan-finish"  data-id="">'+ic('pin')+' Go to Mirage</button>'
   }
 
   function method(d){
-    if(d.release==='all')return 'expand'
-    if(d.release==='pause')return d.crew==='support'?'stop':'other'
-    return ({support:'monitor',engineer:'reconcile',door:'fix'})[d.crew]||'other'
+    return window.Plan.sceneAPI.interpret('friday',order(d)).code
   }
   function order(d){
     const scope={pause:'Pause the affected rollout.',local:'Keep the current checkout open at Mirage.',all:'Expand the checkout to every venue.'}[d.release]
@@ -148,10 +158,14 @@ const OnCall=(()=>{
     const gauge='<svg aria-hidden="true" class="oc-gauge" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="'+rate+' 100" transform="rotate(-90 20 20)"/><path d="M 0 20 h 8"/></svg>'
     return '<div class="oc-kicker">'+ic('chart')+' 2,000 starts · 1,500 paid in baseline week</div>'+
       '<div class="oc-numbers">'+stat(f.paid,'Paid orders')+stat(f.logged,'Events')+stat(f.dupes,'Double charges')+'</div>'+
+      '<div class="oc-capacity" aria-live="polite">'+
+      '<b>'+f.impact.wait+' min</b> estimated door wait &nbsp; · &nbsp; <b>'+f.impact.recovery+'</b> review slots by 8 PM &nbsp; · &nbsp; <b>'+f.impact.rollback+' min</b> rollback prep'+
+      (f.dupes?'<p>Camila’s team · '+f.impact.schedule.support+' slots. Daniel · ready at '+esc(f.impact.schedule.readyTime)+', '+f.impact.freed+' extra by 8 PM. Each check takes 5 minutes.</p>':'')+'</div>'+
       signal+'<div class="oc-head"><h2>Rollout</h2><span class="oc-conversion">'+gauge+num(rate)+'% paid</span></div>'+
       '<div class="oc-strip" role="group" aria-label="Release reach">'+[['pause','Pause'],['local','Mirage only'],['all','All venues']].map(([id,t])=>btn('release',id,t,'oc-btn',selected(d.release===id))).join('')+'</div>'+
       '<div class="oc-route '+(d.crew?'oc-routing':'')+'">'+lane(d)+'<div><small>Route guests to</small><strong aria-live="polite">'+lead+'</strong></div></div>'+
       '<div class="oc-staff" role="group" aria-label="Assign a crew">'+Object.entries(roster).map(([id,[who,team,job]])=>btn('crew',id,G.face(who,32)+'<span><b>'+team+'</b><small>'+(d.release==='pause'&&id==='support'?'Check charges':job)+'</small></span>','oc-assignee',selected(d.crew===id))).join('')+'</div>'+
+      (d.crew&&!custom(s)?'<p class="oc-order" aria-live="polite">'+esc(order(d))+'</p>':'')+
       actions(s,'friday','Dispatch team','',!d.crew)
   }
   function sketch(s,api){
@@ -205,26 +219,26 @@ const OnCall=(()=>{
     else if(cmd==='release'&&k==='friday'&&['pause','local','all'].includes(id))d.release=id
     else if(cmd==='crew'&&k==='friday'&&Object.hasOwn(roster,id))d.crew=id
     else if((cmd==='send'||cmd==='hold')&&id===k&&!custom(s)){
-      let code='',words=''
+      let words=''
       if(k==='handoff'){
-        code=cmd==='hold'?'vague':d.date==='hold'?'clarify':'commit'
+        const code=cmd==='hold'?'vague':d.date==='hold'?'clarify':'commit'
         words=code==='vague'?'Leave the Sales estimate as a draft. No update sent to Val.':api.handOffs(s)[code][0]
       }else if(k==='reply'){
-        if(cmd==='hold'){code='ask';words=api.pitches.ask}
+        if(cmd==='hold'){words=api.pitches.ask}
         else{
-          const {unit,change,display,payments}=amount(s)
+          const {unit,gap,display,payments}=amount(s)
           if(unit===null)return notice('Enter a fee per order, or hold the update for Finance.')
-          code=unit===44?'gross':unit!==4?'unknown':change===0?'gap':'loss'
-          words='Weekly platform fees '+display+' before refunds, using '+(payments?'settled orders':'app events')+' at $'+num(unit)+' per order.'+(payments&&change===0?' Reconcile the 300 missing events.':'')
-          d.forecast={source:payments?'ledger':'events',unit,change}
+          words='Weekly platform fees changed by '+display+' before refunds, using '+(payments?'settled orders':'app events')+' at $'+num(unit)+' per order.'+(payments&&gap===0?' Reconcile the 300 missing events.':'')
+
         }
       }else{
         if(cmd==='hold'||!Object.hasOwn(roster,d.crew))return false
-        code=method(d)
         words=order(d)
-        d.dispatch={release:d.release,crew:d.crew,order:words}
       }
-      api.deliver(s,k,code,words)
+      const read=api.interpret(k,words)
+      if(!read.code)return notice(read.ask)
+      api.commitReadback(p,read)
+      api.deliver(s,k,read.code,words)
       G.cue?.(k==='friday'?outcome(s,api).tone:'message')
       focusAfter(cmd,id)
       return

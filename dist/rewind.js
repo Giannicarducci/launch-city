@@ -42,7 +42,7 @@ const Rewind=(()=>{
     // Avoid copying imported case files or carrying over generated prose.
     const b=clone({phase:s.phase,plan:s.plan,variant:s.variant,min:s.min,vip:s.vip,independent:s.independent,
       alerts:s.alerts,room:s.room,met:s.met,ev:s.ev,relations:s.relations,culture:{seed:s.culture?.seed},
-      player:s.player,meetings:s.meetings,issues:s.issues,log:s.log||[],chat:s.chat})
+      player:s.player,meetings:s.meetings,city:s.city,company:s.company,career:s.career,crisis:s.crisis,issues:s.issues,log:s.log||[],chat:s.chat})
     for(const k of people)Director.bond(b,k)
     return b
   }
@@ -74,10 +74,12 @@ const Rewind=(()=>{
     const text=String(move.text||'').trim().slice(0,900)
     if(move.typed){
       if(new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu)).size<3)return null
-      return {code:tools().resolveDecision('friday',text),words:text}
+      const read=tools().interpret('friday',text)
+      return read.code?{...read,words:text}:null
     }
     if(!Object.hasOwn(sources,move.release)||!Object.hasOwn(crews,move.crew))return null
-    return {code:OnCall.method(move),words:OnCall.order(move)}
+    const words=OnCall.order(move)
+    return {...tools().interpret('friday',words),words}
   }
   function resolve(s,move){
     if(s.phase!=='done'||!s.plan.friday)return null
@@ -85,11 +87,7 @@ const Rewind=(()=>{
     if(!order)return null
     const b=beforeFriday(s),p=b.plan,api=tools()
     const {code,words}=order
-    p.oncall??={}
-    if(!move.typed){
-      const {release,crew}=move
-      Object.assign(p.oncall,{release,crew,dispatch:{release,crew,order:words}})
-    }
+    api.commitReadback(p,order)
     p.friday=code
     p.words.friday=words
     p.responses.friday={text:api.actor(b,'friday',code),ai:false}
@@ -113,7 +111,7 @@ const Rewind=(()=>{
   const bottom=(first,last)=>'<footer>'+first+last+'</footer>'
   function preview(move){
     const item=instruction(move)
-    return item?esc(move.typed?tools().fridayLabels[item.code]:item.words):move.typed?'Describe your decision in at least three words.':'Pick a team to see your dispatch.'
+    return item?(move.typed?item.preview:item.words):move.typed?(tools().interpret('friday',move.text).ask||'Describe your decision in at least three words.'):'Pick a team to see your dispatch.'
   }
   function form(state,move){
     const {f,order}=state
@@ -128,7 +126,7 @@ const Rewind=(()=>{
       '<details><summary>Your original call</summary><p>'+esc(order)+'</p></details>'+
       '<div class="rw-input">'+(move.typed?text:board)+'</div>'+
       '<div class="rw-preview">'+G.face('val',37)+'<div><small>'+(move.typed?'Guided interpretation':'Your instruction to Val')+'</small>'+
-      '<span id="rw-preview" aria-live="polite">'+preview(move)+'</span></div></div>'+
+      '<span id="rw-preview" aria-live="polite">'+esc(preview(move))+'</span></div></div>'+
       bottom(button('type',move.typed?'Use controls':'In your words','btn ghost'),button('send',icon('send',16)+' Try this call','btn',instruction(move)?'':'disabled'))+
       '<p class="rw-note">'+icon('lock',14)+' Same facts. Your saved week stays unchanged.</p></div>'
   }
@@ -169,7 +167,7 @@ const Rewind=(()=>{
     dialog.addEventListener('input',event=>{
       if(event.target.id!=='rw-order'||trial)return
       move.text=event.target.value
-      dialog.querySelector('#rw-preview').textContent=tools().fridayLabels[instruction(move)?.code]||'Describe your decision in at least three words.'
+      dialog.querySelector('#rw-preview').textContent=preview(move)
       dialog.querySelector('[data-rw="send"]').disabled=!instruction(move)
     })
     dialog.addEventListener('click',event=>{

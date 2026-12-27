@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "careers": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com' && newData.exists()",
+        ".validate": "newData.getPriority() == null && newData.hasChildren(['revision', 'updatedAt', 'payload']) && newData.child('updatedAt').val() === now && newData.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1)",
+        "revision": { ".validate": "newData.isNumber() && newData.val() <= 9007199254740991 && newData.getPriority() == null" },
+        "updatedAt": { ".validate": "newData.isNumber() && newData.getPriority() == null" },
+        "payload": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 800000 && newData.getPriority() == null" },
+        "$extra": { ".validate": false }
+      }
+    }
+  }
+}

@@ -43,6 +43,64 @@ const Sprint=(()=>{
       '<small>Full VIP needs 15d</small></div>'+
       (issues.length&&p.showIssues?'<div class="sp-import">'+issues.map((q,i)=>btn('import',i,'<span>'+esc(q.title)+'</span><b>'+esc(q.days)+'d</b>','sp-pull')).join('')+'</div>':'')
   }
+  // Forecast only what the team knows. The unresolved incident is never
+  // inferred from the hidden case until the player has made a commitment.
+  function slotPromise(j,i,warn){
+    if(warn)return 'Discovery only until the team resolves the scope.'
+    return ({
+      learn:(3-i)+' buyer interview'+(i===2?'':'s')+(i<2?' · Early findings can guide a later fix':' · Findings carry into review'),
+      care:'Reserve '+(7-i)+' extra urgent review slots',
+      pilot:'Guest list · '+(6+3*i)+' min base wait with approval',
+      triage:'Close '+(i===2?'one':'both')+' of two urgent bugs',
+      pay:i?'Later release · More buyers face the old form':'Early release · Most time to restore sales',
+      count:i?'Later repair · More cases reach Support':'Early repair · More time to reconcile',
+      audit:'Independent order list · 3 fewer support cases',
+      rollback:'Bring back the previous form · Keep watching failed orders',
+      other:'One test · No change to the payment path'
+    })[j.effect]||''
+  }
+  // Forecast the stated operating target without granting virtual evidence.
+  // Dispatch, approval and the rest of the office's shift can change it.
+  function pressure(s,a,forecast,verified){
+    if(!s.company||!s.career||s.quick||s.retry||typeof Company==='undefined'||!Company.scenario)return ''
+    const [title,,,goal]=Company.scenario(s)
+    const names={rush:'door',access:'door',outage:'defects',relay:'rollback',ledger:'finance',refunds:'queue'}
+    const kind=names[s.company.caseId],p=s.plan
+    const pilot=a.jobs(p).some(j=>j.effect==='pilot'&&a.feasible(j))
+    const ready=p.order.length===3
+    let note=''
+    if(ready&&kind==='finance')note=[s.ev.ledger?'Bank matched':'Bank unchecked',s.ev.model?'fee memo open':'fee memo missing',p.date==='daily'?'daily check set':'no daily check'].join(' · ')
+    else if(ready&&!verified)note='Check bank orders or reproduce the issue with Daniel for an estimate.'
+    else if(ready){
+      if(kind==='door'){
+        const wait=pilot?a.impact({...s,plan:{...p,handoff:'clarify'}}).wait:forecast.wait
+        note='Current estimate · '+wait+' min '+(pilot?'if approved, '+forecast.wait+' min without the pilot':'on the main line')
+      }
+      if(kind==='rollback'||kind==='defects')note='Current estimate · '+forecast.bugs+' urgent bug'+(forecast.bugs===1?'':'s')+' open · '+forecast.rollback+' min to prepare rollback'
+      if(kind==='queue')note='Before dispatch · '+forecast.backlog+' routine cases · '+forecast.recovery+' urgent slots'
+    }
+    return '<div class="sp-conditions"><strong>'+esc(title)+'</strong> '+esc(goal)+(note?'<small>'+esc(note)+'</small>':'')+'</div>'
+  }
+  function briefing(s,a){
+    const p=s.plan
+    const slots=a.jobs(p).filter(a.feasible).map(j=>j.effect)
+    const repeated=slots.some((k,i)=>slots.indexOf(k)!==i)||slots.includes('pay')&&slots.includes('rollback')
+    // Don't reveal the hidden cause just by rearranging the sprint. Until
+    // somebody checks the incident, only the Support allocation is certain.
+    const forecast=a.impact(s),timing=forecast.schedule,verified=!!(s.ev.tech||s.ev.ledger)
+    const reserve=verified?forecast.recovery:timing.support
+    const reasons=[]
+    if(repeated)reasons.push('Two tasks cover the same work. Only one can take effect.')
+    if(slots.includes('pay')&&slots.includes('count'))reasons.push('Double-check that both repairs address a failure. An unnecessary patch takes time from the team.')
+    if(p.order.length===3&&!slots.includes('pilot')&&reserve<3)reasons.push('A single line and limited support leave both queues exposed.')
+    return '<div class="sp-forecast">'+pressure(s,a,forecast,verified)+'<div><b>'+reserve+'</b> '+(verified?'urgent review':'Support')+' slot'+(reserve===1?'':'s')+' · '+(slots.includes('pilot')?'Pilot needs approval':'Main line only')+'</div>'+
+      (reasons.length?'<p>'+esc(reasons.join(' '))+'</p>':'')+
+      '<details><summary>How timing affects the shift</summary><p>Earlier work reaches more people. Each delay to the checkout fix risks 25 orders. Slower tracking repairs add two support cases per slot. Interviews before a fix can recover 15 orders.</p>'+
+      '<p>Mirage starts with a 24-minute line. An approved pilot shortens it. Each four pending cases add about a minute. At 25 minutes with eight cases waiting, both queues are overloaded.</p>'+
+      '<p>Camila’s team has '+timing.support+' review slot'+(timing.support===1?'':'s')+'. Each check takes 5 minutes. '+
+      (verified?'Daniel needs '+forecast.rollback+' minutes for rollback prep starting at 7:40 PM. He would be free at '+esc(timing.readyTime)+'.':'Check the bank ledger or get Daniel’s technical report to see when he can help.')+'</p>'+
+      '<p>The drill and HQ can each reserve one check for Daniel after prep. Assign him rollback. Only checks finished by 8 PM count. Four or more open duplicate charges leave a staffing gap.</p></details></div>'
+  }
   function slot(s,a,i){
     const p=s.plan,k=p.order[i]
     const attrs='data-sp-drop="'+i+'"'
@@ -55,7 +113,7 @@ const Sprint=(()=>{
     const who=a.ownerNames[j.owner]||j.owner
     return '<div class="sp-slot '+rank(i)+'" '+attrs+' data-sp-drag="'+esc(k)+'" draggable="'+!p.draft+'">'+
       '<b>'+ordinal(i)+'</b><div class="sp-work"><strong title="'+esc(j.details)+'">'+esc(j.title)+'</strong><div>'+
-      G.face(j.owner==='me'?'player':j.owner,20)+'<span>'+esc(who.split(' · ')[0])+'</span><span>'+j.days+'d</span>'+(warn?'<em>Scope at risk</em>':'')+'</div></div>'+
+      G.face(j.owner==='me'?'player':j.owner,20)+'<span>'+esc(who.split(' · ')[0])+'</span><span>'+j.days+'d</span>'+(warn?'<em>Scope at risk</em>':'')+'</div><small>'+esc(slotPromise(j,i,warn))+'</small></div>'+
       (!p.draft?'<div class="sp-ops">'+edit+up+down+remove+'</div>':'')+
       (custom?'<details class="sp-tip" '+(warn?'open':'')+'><summary>'+esc(a.effects[j.effect])+' · '+esc(j.method)+'</summary>'+(warn?'<p>'+esc(warn)+'</p>':'')+'<p>'+esc(j.feedback)+'</p></details>':'')+'</div>'
   }
@@ -102,7 +160,7 @@ const Sprint=(()=>{
     const p=s.plan
     const metrics=Object.fromEntries(Object.entries(a.measures).map(([k,m])=>[k,m[0]]))
     const selectGoal=!s.independent?select(p,'metric','Track',{mine:'Write my own',...metrics},'Choose a metric…'):''
-    const target=s.independent||p.metric==='mine'?field(p,'target','Outcome & target','Move… from… to… within…',300):
+    const target=s.independent||p.metric==='mine'?field(p,'target','Outcome & target','Move… from… to… within…',300)+'<small id="pl-target-note" class="pl-fine" role="status">'+esc(a.targetNote(p.target))+'</small>':
       p.metric?'<p class="sp-goal">'+esc(a.measures[p.metric][1])+'</p>':''
     return '<div class="sp-scope">'+selectGoal+target+select(p,'stop','Release safeguard',{mine:'Write my own',...a.stops},'Choose a trigger and response…')+
       (p.stop==='mine'?field(p,'limit','My safeguard','If… then…',280):'')+
@@ -138,12 +196,13 @@ const Sprint=(()=>{
     current={s,a}
     const tabs=[['work','Backlog'],['evidence','Evidence'],['release','Release']].map(([k,t])=>
        btn('panel',k,t+'<i>'+icon('check',13)+'</i>','sp-tab','aria-pressed="'+(here===k)+'" data-ready="'+ready[k]+'" '+(p.draft?'disabled':''))).join('')
-    return '<div class="sp-wrap"><header class="sp-head"><div><span class="eyebrow">Afterglow / Week 01</span><h1 tabindex="-1">Sprint board</h1></div>'+capacity(p,a)+
+    return '<div class="sp-wrap"><header class="sp-head"><div><span class="eyebrow">Afterglow / Week '+String(s.company?.week||1).padStart(2,'0')+'</span><h1 tabindex="-1">Sprint board</h1></div>'+capacity(p,a)+
       '<button type="button" data-a="work-ai" data-id="challenge" class="sp-ask" aria-label="Challenge this sprint with AI">'+icon('bolt',18)+'<span>Challenge with AI</span></button></header>'+
       '<div class="sp-grid"><section class="sp-stock"><div class="sp-nav" role="group" aria-label="Board controls">'+tabs+'</div>'+
       ({work:shelf,evidence,release}[here])(s,a)+'</section>'+
       '<section id="pl-queue" class="sp-lane"><div class="sp-label"><h2>This week</h2><span aria-live="polite">'+p.order.length+' / 3 priorities</span></div>'+
       '<div class="sp-slots">'+[0,1,2].map(i=>slot(s,a,i)).join('')+'</div>'+
+      briefing(s,a)+(typeof Dispatch!=='undefined'?Dispatch.tile(s):'')+(typeof Career!=='undefined'?Career.standby(s):'')+
       '<div class="sp-prompt" aria-live="polite">'+prompt(s,a)+'</div>'+
       '<details class="sp-review"><summary>'+icon('eye',15)+' Full brief</summary><div class="sp-preview">'+a.preview(s)+'</div></details>'+
       '</section></div></div>'

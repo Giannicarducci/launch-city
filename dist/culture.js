@@ -58,14 +58,14 @@ const Culture=(()=>{
    camila:'A buyer was waiting for guidance.',val:'Her staff guide had to go out.',daniel:'He lost a chance to test the right path.',marcus:'He needed a defensible forecast.'
  }
  function evaluate(s,k,seed){
-   const a=roles[k],b=s.relations?.[k]||G.bond(k),rows=[],seen=new Set(),all=s.chat?.threads?.[k]||[]
+   const a=roles[k],b=typeof Director!=='undefined'&&Director.bond?Director.bond(s,k):s.relations?.[k]||G.bond(k),rows=[],seen=new Set(),all=s.chat?.threads?.[k]||[]
    const add=(id,at,delta,reason,tag='',advice='')=>{
      if(seen.has(id))return
      seen.add(id)
      rows.push({id,at,delta,reason,tag,advice})
    }
    if(seed)add('carry',-1,seed,'A small first impression carried over from the previous case.')
-   const spoken=all.filter(m=>m.mine),alert=(s.alerts||[]).find(x=>x.k===k)
+   const spoken=all.filter(m=>m.mine&&!m.clarify),alert=(s.alerts||[]).find(x=>x.k===k)
    // A social turn can affect comfort. It is never evidence of listening to a
    // work concern, accepting a deadline, or making a sound business decision.
    const socialTimes=new Set(spoken.filter(m=>m.social).map(m=>m.time+5))
@@ -91,7 +91,10 @@ const Culture=(()=>{
        add('repair',when,8,m.social?'You acknowledged the harm and apologized.':'You acknowledged the remark and offered a next step.','respect')
        tension=''
      }
-     if(m.social)continue
+     if(m.social||m.discussion||m.recalled||m.statusCheck)continue
+     // The same instruction has one effect whether it was typed, dictated
+     // or clarified. Don't score individual words in a classified order.
+     if(m.assignment&&m.assignment.state!=='acknowledged')continue
      if(seen.has('phrase-'+q))continue
      seen.add('phrase-'+q)
      if(unsafe&&!m.group&&m.time>=alert.time&&(!alert.message||m.text===alert.message))continue
@@ -125,7 +128,7 @@ const Culture=(()=>{
    let waiting=false
    if(alert){
      const {time,due,state,message}=alert
-     const answers=spoken.filter(m=>!m.group&&!m.social&&m.time>=time)
+     const answers=spoken.filter(m=>!m.group&&!m.social&&!m.inquiry&&m.time>=time)
      const response=answers.find(m=>m.text===message)||answers.at(-1)
      const received=response?response.time+5:Math.min(s.min,due)
      if(state==='answered'){
@@ -208,7 +211,7 @@ const Culture=(()=>{
    else if(rooms.length){mood='In discussion';why='The team compared concerns in a shared conversation.'}
    const tip=unsafe?'Correct the instruction directly. '+a.next:waiting?'Respond by '+G.time(alert.due)+'. '+a.next:tension?rows.find(x=>x.id===tension).advice:seen.has('miss')&&!seen.has('late')?rows.find(x=>x.id==='miss').advice:unresolved?rows.find(x=>x.id==='date')?.advice:lastRow?.advice||a.next
    const comment=unsafe?'I’m uncomfortable acting on that instruction. Can we check the risk together?':tension==='personal-boundary'?'That made me uncomfortable. Please respect my privacy and give me some space.':tension?'I’m willing to disagree. I need us to leave personal criticism out of it.':seen.has('miss')&&!seen.has('late')?'Even a short update would have given me something to work with.':seen.has('repair')?'I appreciated the apology. I’ll be watching how we handle the next disagreement.':pressure>0?a.minus:score>=56?a.plus:rows.length?'We’ve started a conversation. I’d like to see what we do with it.':'We haven’t worked together enough for me to have a strong view yet.'
-   return {score,trust:b.label,rows,waiting,pressure,mood,why,tip,comment}
+   return {score,trust:b.label||G.bond(k).label||'Open',rows,waiting,pressure,mood,why,tip,comment}
  }
  function sync(s){
    const seed={},people={}
@@ -227,7 +230,7 @@ const Culture=(()=>{
    }
    return {seed}
  }
- const get=(s,k)=>(s.culture?.people||sync(s).people)[k]
+ const get=(s,k)=>s.culture?.people?.[k]?.trust?s.culture.people[k]:sync(s).people[k]
  function context(s,k){
    if(!keys.includes(k))return ''
    const x=get(s,k)

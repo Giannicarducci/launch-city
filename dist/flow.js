@@ -15,6 +15,7 @@ const due=(s,k)=>s.alerts?.find(x=>(!k||x.k===k)&&['waiting','acknowledged','uns
 const sites={daniel:'Engineering',camila:'Support',marcus:'CEO',vanessa:'Sales',val:'Mirage',sofia:'Product'}
 const line=(s,k)=>{
  const a=due(s,k),thread=s.chat?.threads[k],last=thread?.at(-1)
+ if(last?.clarify&&last.time>=(a?.time??0))return last.text
  if(a&&a.state==='waiting'&&(!last?.mode||last?.time<=a.time))return a.text
  if(last&&!last.mine&&(last.time>=550||last.mode))return last.text
  return ({daniel:'I’ve got an older phone here. What do you want me to try?',camila:'A buyer saw a blank screen after paying. I’ve got them on hold.',vanessa:'Mirage wants a VIP line in two weeks. Can I give them a date?',val:'I’ve got a line around the block every Friday. Can we talk?',marcus:'We need 30% more revenue this quarter. Where should we start?',sofia:'You have ten team days. Bring me three priorities by noon.'})[k]
@@ -32,6 +33,7 @@ function finishVoice(turn,ok,stop=false){
  turn.done?.(ok)
 }
 function hush(){if(speaking)finishVoice(speaking,false,true)}
+function leaveHR(){if(speaking?.privateHR)hush()}
 function cue(kind){
  if(options.effects===false||!window.AudioContext)return
  try{
@@ -52,9 +54,11 @@ function say(key,text,explicit=false,done){
  if(!text){done?.(false);return}
  hush()
  if(speaking){done?.(false);return}
- currentLine=String(text);lastKey=key
+ // A voice toggle elsewhere must never replay a private HR response.
+ const privateHR=key==='joshune'
+ if(!privateHR){currentLine=String(text);lastKey=key}
  if(!explicit&&options.voice===false){done?.(false);return}
- const turn=speaking={done}
+ const turn=speaking={done,privateHR}
  const timeout=()=>finishVoice(turn,false,true)
  const play=(retry)=>{
   if(turn!==speaking)return
@@ -65,7 +69,7 @@ function say(key,text,explicit=false,done){
     if(explicit)G.toast('No local English voice found. Dialogue stays on screen.')
     finishVoice(turn,false);return
    }
-   const prefer={camila:/samantha|allison|ava/i,vanessa:/zoe|susan|zoey|victoria/i,val:/karen|moira|tessa/i,daniel:/alex|daniel|tom|reed/i,marcus:/aaron|fred|lee|arthur/i,sofia:/serena|kate|samantha/i,mentor:/karen|ava/i}
+   const prefer={joshune:/samantha|ava|allison|karen|zoe/i,javi:/diego|juan|jorge|tom/i,cesarino:/luca|daniel|reed|fred/i,christina:/ava|kate|samantha/i,joel:/aaron|lee|albert|ralph/i,jules:/jamie|sam|alex|moira/i,alex:/daniel|tom|fred/i,camila:/samantha|allison|ava/i,vanessa:/zoe|susan|zoey|victoria/i,val:/karen|moira|tessa/i,daniel:/alex|daniel|tom|reed/i,marcus:/aaron|fred|lee|arthur/i,sofia:/serena|kate|samantha/i,mentor:/karen|ava/i}
    const u=new window.SpeechSynthesisUtterance(String(text).replace(/VIP/g,'V I P').replace(/\bPM\b/g,'P M').replace(/·/g,', '))
    u.voice=pool.find(v=>prefer[key]?.test(v.name))||pool[Math.max(0,names.indexOf(key))%pool.length]
    u.lang=u.voice.lang;u.rate=key==='vanessa'?1.1:1.02;u.pitch=key==='marcus'?.89:key==='camila'?1.06:1
@@ -100,7 +104,7 @@ function sync(s,screen,prefs){
   tag+='|'+k+'|'+s.chat.threads[k].length+'|'+s.chat.threads[k].at(-1)?.mode
   quote=[k,line(s,k)]
  }
- if(s.page==='plan'&&Plan.line){
+ if(s.page==='plan'&&Plan.line&&!(typeof Floor!=='undefined'&&Floor.on(s))){
    quote=Plan.line(s)
    if(s.phase==='done'&&typeof Debrief!=='undefined')tag+='|'+Debrief.voiceTag(s)
    const p=s.plan
@@ -124,6 +128,7 @@ function task(s){
  const x=due(s)
  if(s.min>715)return ['It’s noon','Put your team to work.','go','plan','Open sprint board','plan']
  if(x)return [first(x.k)+' needs you',x.state==='unsafe'?'They’re acting on your last message. Call back to change course.':'Give '+first(x.k)+' a decision by '+G.time(x.due)+'.','call',x.k,'Call '+first(x.k),'mic']
+ if(s.crisis?.announced&&!s.crisis.pick&&s.min<=650)return ['One relief shift','Two teams need the same backup. Decide who gets it.','career-desk','','Assign relief','clock']
  if(s.vip==='promised')return ['A date got out','Mirage is counting on VIP in two weeks.','call','vanessa','Call Vanessa','mic']
  if(s.plan?.order?.length||s.min>=675)return ['Pick your three','The team has ten days of work to spend.','go','plan','Open sprint board','plan']
  if(!s.incident?.checked&&!s.ev.test&&!s.ev.ledger&&s.min<=710)return ['One blank screen','Find out if the buyer got a ticket.','go','incident','Try checkout','ticket']
@@ -140,9 +145,9 @@ function hub(s){
   return b('call',k,'<span class="fh-image">'+face(k,49)+(urgent?'<em>!</em>':!s.read[k]?'<em></em>':'')+'</span><span><b>'+first(k)+'</b><small>'+(urgent?'By '+G.time(urgent.due):v?.pressure?e(v.mood):sites[k])+'</small></span>'+(v?.score!==50?'<span class="fh-temper '+(v?.score<50?'low':'')+'">'+v?.score+'</span>':''),'fh-member','aria-label="Call '+e(Chat.people[k].name)+'"')
  }).join('')
  const routes=[['go','incident','ticket','Checkout'],['go','trace','chart','Payments'],['go','sense','bolt','Product sense lab'],['room','','users','Team room'],['team','','heart','Team trust']]
- return '<main class="fh-wrap"><div class="fh-main"><div class="eyebrow">'+i('pin',16)+' Afterglow HQ &nbsp; / &nbsp; Monday</div><h1>'+e(title)+'</h1><p>'+e(sub)+'</p><div class="row wrap">'+b(a,id,(a==='call'?phone:i(ic,19))+action)+(a==='go'&&id==='plan'?'':b('go','plan','Sprint board','btn ghost'))+'</div></div>'+
- '<section class="fh-people"><div class="spread"><h3>On call</h3>'+b('nav','chat',i('chat',18)+' Messages','miniLink')+'</div><div class="fh-grid">'+list+'</div>'+(s.culture?.people&&names.some(k=>s.culture.people[k]?.rows.length||s.culture.people[k]?.pressure)?'<div class="rq-change">'+Culture.summary(s)+'</div>':'')+'</section>'+
- '<nav aria-label="Quick actions" class="fh-routes">'+routes.map(([a,id,ic,t])=>b(a,id,i(ic,19)+t,'fh-link')).join('')+'</nav></main>'
+ return '<main class="fh-wrap"><div class="fh-main"><div class="eyebrow">'+i('pin',16)+' Afterglow HQ &nbsp; / &nbsp; Monday</div><h1>'+e(title)+'</h1><p>'+e(sub)+'</p><div class="row wrap">'+b(a,id,(a==='call'?phone:i(ic,19))+action)+(a==='go'&&id==='plan'?'':b('go','plan','Sprint board','btn ghost'))+'</div>'+(typeof Career!=='undefined'?'<div class="cr-hub">'+Career.standby(s)+'</div>':'')+'</div>'+
+ '<section class="fh-people"><div class="spread"><h3>On call</h3>'+b('nav','chat',i('chat',18)+' Messages','miniLink')+'</div><div class="fh-grid">'+list+'</div>'+(typeof Company!=='undefined'?Company.contacts(s):'')+(s.culture?.people&&names.some(k=>s.culture.people[k]?.rows.length||s.culture.people[k]?.pressure)?'<div class="rq-change">'+Culture.summary(s)+'</div>':'')+'</section>'+
+ '<nav aria-label="Quick actions" class="fh-routes">'+(typeof Company!=='undefined'?Company.teaser(s)+Agents.tile(s)+Company.standupButton(s)+(s.company&&!s.quick&&!s.retry?b('tour','lobby',i('map',18)+' Visit Afterglow','btn ghost'):''):'')+(typeof City!=='undefined'?City.teaser(s):'')+(s.career?b('career-profile','',i('award',18)+' Career · '+s.career.rep,'fh-link'):'')+routes.map(([a,id,ic,t])=>b(a,id,i(ic,19)+t,'fh-link')).join('')+'</nav></main>'
 }
 function incoming(s,k){
  const x=due(s,k);if(!x)return ''
@@ -153,19 +158,20 @@ function call(s){
  s.read[k]=true
  const text=line(s,k),tail=d.threads[k].at(-1),mine=d.threads[k].filter(m=>m.mine).at(-1),stats=s.culture?.people[k]
  const resolved=s.alerts?.find(x=>x.k===k&&['answered','repaired'].includes(x.state)&&x.message===mine?.text)
- const caption=tail?.mode==='AI'?'AI · '+e(tail.provider?.split(' · ')[0]||'Local'):tail?.mode==='Guided'?'Guided · scripted':'Incoming'
+ const caption=tail?.clarify?'Clarify · 0 min':tail?.mode==='AI'?'AI · '+e(tail.provider?.split(' · ')[0]||'Local'):tail?.mode==='Guided'?'Guided · scripted':'Incoming'
  const pending=d.confirm?.contact===k?d.confirm:null
  const free=s.min+5<=720
  const chips=s.independent||pending||!free?'':Chat.openers(s,k).filter(x=>!x.vip).slice(0,3).map(x=>b('chat-reply',x.id,e(x.label),'fc-chip','title="'+e(x.ask)+'"')).join('')
  const redo=Chat.canRetry(s,k)?b('chat-retry',k,AI.ready()?'Retry with AI':'Enable AI for this reply','fc-link'):''
  const type=pending?'<div class="fc-agree"><h3>'+e(Chat.commitment(pending.intent))+'?</h3><p>'+e(pending.text)+'</p><div class="row wrap">'+b('chat-cancel','','Edit','btn ghost')+b('chat-discuss','','Discuss only · 5 min','btn alt')+b('chat-commit','','Confirm · 5 min')+'</div></div>':
  !free?b('go','plan','Open sprint board'):
- '<div class="fc-compose">'+Mic.panel('call')+'<div class="fc-chips">'+chips+'</div><div class="fc-entry"><textarea aria-label="Reply to '+first(k)+'" id="cc-ask" data-contact="'+k+'" maxlength="900" rows="2" placeholder="Type what you want to say…">'+e(d.drafts[k]||'')+'</textarea>'+b('chat-send',k,i('send',20)+'<span>Send</span><small>5 min</small>','btn cc-send fc-send')+'</div></div>'
+ '<div class="fc-compose">'+Mic.panel('call')+'<div class="fc-chips">'+chips+(tail?.clarify?b('chat-edit-last',k,'Rephrase','fc-chip'):'')+'</div><div class="fc-entry"><textarea aria-label="Reply to '+first(k)+'" id="cc-ask" data-contact="'+k+'" maxlength="900" rows="2" placeholder="Type what you want to say…">'+e(d.drafts[k]||'')+'</textarea>'+b('chat-send',k,i('send',20)+'<span>Send</span><small>5 min</small>','btn cc-send fc-send')+'</div></div>'
  const request=due(s,k)
  return '<section class="fc-floor fc-'+k+'"><aside class="fc-picture">'+face(k,410)+'<div class="fc-info"><div class="eyebrow">'+e(p.role)+'</div><h1>'+e(p.name)+'</h1>'+Culture.chip(s,k)+'</div></aside>'+
  '<div class="fc-body"><div class="spread wrap"><div class="fc-line">'+wave()+'<span>'+(request?'Due '+G.time(request.due):stats?.mood||'Connected')+'</span></div>'+b('go','hub',phone+' End call','fc-end')+'</div>'+
- '<div class="fc-speech">'+(mine&&!pending&&tail?.mode?'<div class="fc-previous">You · '+e(mine.text)+'</div>':'')+'<div class="fc-caption"><span>'+caption+'</span>'+readOut(k,text)+'</div><p aria-live="polite">'+e(text)+'</p>'+
+ '<div class="fc-speech">'+(mine&&!pending&&tail?.mode?'<div class="fc-previous">You · '+e(mine.text)+'</div>':'')+'<div class="fc-caption">'+(typeof Coach!=='undefined'?Coach.link(s,k):'')+'<span>'+caption+'</span>'+readOut(k,text)+'</div><p aria-live="polite">'+e(text)+'</p>'+
  (tail?.fallback?'<small class="muted">'+e(tail.fallback)+'</small>':'')+
+ (tail?.actionLabel?'<span class="fc-gain">'+e(tail.actionLabel)+'</span>':'')+
  (resolved?'<span class="fc-gain">'+i('check',15)+' Request handled</span>':'')+
  (tail?.saved?'<span class="fc-gain">'+i('check',15)+' '+e(s.ev[tail.saved]?.title)+'</span>':'')+'</div>'+
  type+'<div class="fc-foot">'+b('ai','',i('bolt',15)+(AI.ready()?'AI on · '+e(AI.label().split(' · ')[0]):'AI off · Enable'),'fc-link')+
@@ -192,7 +198,7 @@ function trace(s){
  const ticket='<section class="ft-stub '+(model?'ft-open':'')+'"><div class="ft-perf"><div class="eyebrow">Mirage &nbsp; / &nbsp; One ticket</div><strong>$44.00</strong><div class="ft-code"></div></div>'+
  (model?'<div class="ft-paper"><span>Venue payout <b>−$40.00</b></span><span>Our fee <b>$4.00</b></span><span>Variable cost <b>−$1.50</b></span><span>Contribution <b>$2.50</b></span></div>':b('trace-open','model',i('ticket')+' Split the ticket · 5 min','btn',s.min>715?'disabled':''))+
  (model&&ledger?'<div class="ft-base"><span>Weekly fees · '+name+'</span><strong>'+cost(actual*4)+'</strong><small>'+(actual===old?'Unchanged':cost((old-actual)*4)+' less')+' before refunds</small></div>':'')+'</section>'
- return '<section class="ft-wrap"><main><div class="spread wrap"><span class="eyebrow">Data room &nbsp; / &nbsp; '+count(total)+' starts per week</span>'+b('tool','analytics','Full analytics '+i('chevron',16),'fc-link')+'</div><h1>'+title+'</h1><p aria-live="polite">'+subtitle+'</p><div class="ft-seg">'+Desk.groups.map(([t],n)=>b('trace-seg',n,t,'','aria-pressed="'+(n===seg)+'"')).join('')+'</div><div class="ft-stack">'+stat('funnel','App events',10,latest,'chart')+stat('ledger','Paid orders',15,actual,'ticket')+'</div></main><aside>'+ticket+'<div class="row wrap">'+(s.min<716?callBtn(s.ev.tech?'camila':'daniel'):'')+b('go','plan','Sprint board','btn ghost')+'</div></aside></section>'
+ return '<section class="ft-wrap"><main><div class="spread wrap"><span class="eyebrow">Data room &nbsp; / &nbsp; '+count(total)+' starts per week</span>'+b('tool','analytics','Full analytics '+i('chevron',16),'fc-link')+'</div><h1>'+title+'</h1><p aria-live="polite">'+subtitle+'</p><small class="muted">Bank checks appear on Sofia’s and Marcus’s boards. Marcus also sees when you read the fee memo. Only completion is shared.</small><div class="ft-seg">'+Desk.groups.map(([t],n)=>b('trace-seg',n,t,'','aria-pressed="'+(n===seg)+'"')).join('')+'</div><div class="ft-stack">'+stat('funnel','App events',10,latest,'chart')+stat('ledger','Paid orders',15,actual,'ticket')+'</div></main><aside>'+ticket+Director.pending(s)+(s.crisis?.announced&&!s.crisis.pick?Career.standby(s):'')+'<div class="row wrap">'+(s.min<716?callBtn(s.ev.tech?'camila':'daniel'):'')+b('go','plan','Sprint board','btn ghost')+'</div></aside></section>'
 }
 function act(s,a,id){
  if(a==='call'&&names.includes(id)&&s.phase==='play'){
@@ -214,10 +220,10 @@ function finish(s,api){
  const feedback=s.plan.responses.friday?.text||out.text
  return '<section class="fx-end '+(out.tone==='win'?'fx-safe':'')+'"><div class="fx-final"><span class="eyebrow">'+i('pin',16)+' Mirage &nbsp; / &nbsp; Friday night</span><h1>'+e(out.title)+'</h1><p>'+e(out.text)+'</p><div class="fx-numbers">'+[[f.paid,'Paid orders'],[f.logged,'App events'],[f.dupes,'Double charges']].map(([n,l])=>'<div><b>'+count(n)+'</b>'+l+'</div>').join('')+'</div></div>'+
  '<aside><div class="row">'+face('val',54)+'<div><b>Val Santos</b><br><span class="muted">Mirage</span></div>'+readOut('val',feedback)+'</div><p>'+e(feedback)+'</p>'+
- '<div class="fx-next"><div class="eyebrow">'+('Rae · next shift')+'</div>'+(ready===6?(s.independent?'Try a different approach next week.':'Try the next run without coaching.'):e(what.todo))+'</div>'+
+ '<div class="fx-next"><div class="eyebrow">'+('Rae · next shift')+'</div>'+(ready===6?(s.independent?'Try a different approach next week.':'Try Independent next week.'):e(what.todo))+'</div>'+
  '<div class="row wrap">'+b('plan-replay','',i('refresh')+' Play again')+b('plan-export','',i('download')+' Work sample','btn ghost')+'</div></aside></section>'+
  '<details class="fx-report"><summary>'+i('award')+' Review your decisions <span>Team feedback</span></summary><div class="pl-root"><h2>'+ready+' / 6 skills met</h2>'+api.summary(s)+'</div>'+Director.after(s)+Work.debrief(s)+Sense.debrief(s)+'</details>'
 }
-return {line,hub,call,act,trace,say,hush,sync,cue,voiceButton,voiceToggle,audioSettings,finish,incoming,phone}
+return {line,hub,call,act,trace,say,hush,leaveHR,sync,cue,voiceButton,voiceToggle,audioSettings,finish,incoming,phone}
 })()
 

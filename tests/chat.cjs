@@ -24,7 +24,42 @@ function newGame(variant=0,connected=false){
   C.act('chat-send',k,s)
   return C.view(s)
  }
- return {s,C,turn,prompts,responses,keys}
+ return {s,C,turn,prompts,responses,keys,ctx}
+}
+{
+ const {s,ctx,turn,prompts,responses,keys}=newGame(0,true)
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/director.js'),'utf8'),ctx)
+ ctx.Company={context:()=> 'I am checking which customer to call.'}
+ s.alerts=[{k:'camila',time:550,state:'waiting',text:'Can the buyer pay again?',due:630}]
+ const q='Maybe they should try again.'
+ turn('camila',q)
+ assert.equal(prompts.length,0,'ambiguous instructions are free to edit before any model call')
+ assert.equal(s.min,550)
+ responses.push({reply:'I will check the order, then charge their card again.',reaction:'respect',topic:'customer',action:'retry'})
+ turn('camila','Hold off. Check the order first.')
+ const row=s.chat.threads.camila.at(-2),reply=s.chat.threads.camila.at(-1)
+ assert.equal(row.assignment.action,'verify')
+ assert.equal(reply.mode,'Guided')
+ assert.equal(keys.camila.score,0)
+ assert.equal(prompts.at(-1).input.relevantFacts.myWork,ctx.Company.context())
+ assert(!s.ev.customer)
+}
+for(const k of ['camila','marcus','val','sofia','daniel','vanessa']){
+ const {s,ctx,turn,prompts,responses}=newGame(0,true)
+ ctx.Company={status:(s,k)=>k+' is working on the project.',context:(s,k)=>k+' has a personal agenda.'}
+ for(const q of ['Status?', 'What did you do?', 'What are you working on?', 'What have you done so far?']){
+   responses.push({reply:'I’m working on my part of the project.',reaction:'concern',topic:'roles'})
+   turn(k,q)
+   const [row,reply]=s.chat.threads[k].slice(-2)
+   assert(row.inquiry&&row.statusCheck)
+   assert.equal(reply.mode,'AI')
+   const facts=prompts.at(-1).input.relevantFacts
+   assert.equal(facts.lastUpdate,ctx.Company.status(s,k))
+   assert.equal(facts.myWork,ctx.Company.context(s,k))
+   assert(!s.met[k]&&!reply.saved&&!reply.topic)
+ }
+ turn(k,'Any update?')
+ assert.equal(s.chat.threads[k].at(-1).text,ctx.Company.status(s,k))
 }
 for(let variant=0;variant<2;variant++){
  const {s,C,turn}=newGame(variant)
@@ -43,8 +78,10 @@ for(let variant=0;variant<2;variant++){
  assert.doesNotThrow(()=>JSON.stringify(s))
  const before=s.min
  turn('daniel','What about a fundamentally different idea?')
+ assert.equal(s.chat.threads.daniel.at(-1).clarify,true)
+ assert.equal(s.min,before)
  turn('daniel','Can you reproduce the mobile checkout on older phones?')
- assert.equal(s.min,before+10)
+ assert.equal(s.min,before+5)
  assert.equal(Object.keys(s.ev).length,6)
  s.min=720
  let stale=false
@@ -89,7 +126,7 @@ for(let variant=0;variant<2;variant++){
  assert(!html.includes('<img'))
  assert(!html.includes('<script>'))
  assert.match(html,/AI/)
- assert.equal(keys.marcus.score,-1)
+ assert.equal(keys.marcus.score,0,'model reaction cannot adjust trust')
  assert(!prompts.at(-1).input.history.some(x=>x.includes('acceptance criteria')))
  assert(!JSON.stringify(prompts.at(-1).input).includes('older phone'))
  let body=''

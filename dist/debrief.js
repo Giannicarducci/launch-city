@@ -16,13 +16,16 @@ const Debrief=(()=>{
    if(!holder.has(s)){
      const o=Outcomes.evaluate(s)
      holder.set(s,o)
+     if(typeof Career!=='undefined'&&typeof Outcomes.impact==='function')Career.settle(s,o,Outcomes.impact(s))
      const api=Plan.sceneAPI, p=s.plan, f=api.followup(s)
      // Store only decisions the next week can actually use, and keep the
      // original promise even if the noon handoff corrected it.
-     s.weekHandoff={version:1,id:o.id,title:o.title,project:o.project,verdict:o.verdict,career:o.career,next:o.next,
+     s.weekHandoff={version:2,id:o.id,title:o.title,project:o.project,verdict:o.verdict,career:o.career,next:o.next,
        vip:s.vip,early:s.chat?.promises?.vanessa?.text||s.chat?.promises?.val?.text||'',
        approval:'Sofia',message:api.said(s,'handoff'),handoff:p.handoff,pilot:!!f.host,
-       friday:api.said(s,'friday'),owner:p.owner,duplicateCharges:f.dupes,missingEvents:f.paid-f.logged,
+       friday:api.said(s,'friday'),owner:p.owner,duplicateCharges:f.dupes,missingEvents:f.paid-f.logged,goal:f.impact?.goal,
+       operations:{wait:f.impact?.wait,open:f.impact?.open,bugs:f.impact?.bugs,standby:s.crisis?.pick,ally:s.crisis?.ally,kept:s.careerResult?.met,
+         engineerReady:f.impact?.schedule?.ready,reviewETA:f.impact?.schedule?.eta},
        forecast:api.said(s,'reply'),followUp:p.date,team:o.people.map(({key,mood,trust,rapport})=>({key,mood,trust,rapport}))}
    }
    return holder.get(s)
@@ -101,7 +104,7 @@ const Debrief=(()=>{
  function header(s,util,voice,sunset){
    const current=s.retry?'Practice replay':s.quick?'Quick play':'Level 01'
    return '<header class="db-header"><div class="db-home">'+btn('menu','',i('back',19)+'<span>'+(s.retry?'End replay':s.quick?'Exit practice':'Main menu')+'</span>','db-back')+
-     '<div>'+sunset+'<span>'+current+' &nbsp; / &nbsp; Week one</span></div></div><div class="db-tools">'+voice+util+'</div></header>'
+     '<div>'+sunset+'<span>'+current+' &nbsp; / &nbsp; Week '+(s.company?.week||1)+'</span></div></div><div class="db-tools">'+voice+util+'</div></header>'
  }
  function navigation(s){
    const buttons=[['scene','pin','Mirage'],['review','award','Review'],['why','list','Why?'],['team','users','Team'],['skills','chart','Skills']]
@@ -109,7 +112,7 @@ const Debrief=(()=>{
  }
  function exitActions(s){
    return '<div class="db-actions">'+btn('rewind-open','',i('refresh')+' Replay Friday','btn alt')+
-    (s.retry?btn('menu','',i('back',16)+' Original week','btn ghost'):s.quick?btn('quick-info','',i('play',16)+' New practice','btn ghost'):btn('plan-replay','',i('play',16)+' New week','btn ghost'))+
+    (s.retry?btn('menu','',i('back',16)+' Original week','btn ghost'):s.quick?btn('quick-info','',i('play',16)+' New practice','btn ghost'):btn('plan-replay','',i('play',16)+(s.careerResult?.ended?' New career':' New week'),'btn ghost'))+
     btn('plan-export','',i('download')+' Work sample','btn ghost')+'</div>'
  }
  function scene(s,api,o){
@@ -123,17 +126,46 @@ const Debrief=(()=>{
       '<small class="db-caption-hint">'+(s.weekReview?.generated?'AI review saved':AI.ready()?'Local AI connected':'Guided review · AI optional')+'</small></aside></div>'
  }
  const label=(k,v)=>'<div><small>'+k+'</small><strong>'+e(v)+'</strong></div>'
+ function product(s,includeShift=false){
+   const claim=Plan.sceneAPI.impact(s),g=claim.goal,t=claim.schedule
+   const money=n=>'$'+n.toLocaleString('en-US')
+   const time=Plan.sceneAPI.nightTime
+   const tracking=g.kind==='tracking'
+   const values=tracking?
+     label('Unmatched events',g.missingEvents+' · goal 0')+label('Paid orders','1,500 · unchanged')+label('Weekly fees','$6,000 · no loss'):
+     label('Checkout conversion',g.rate+'% · aim '+g.targetRate+'%')+label('Weekly fees',money(g.fees)+' of '+money(g.baselineFees))+label('Remaining gap',g.gapOrders+' orders · '+money(g.gapFees))
+   const note=tracking?'Reconcile every settled order to one app event. Repairing tracking restores visibility. Sales stayed flat.':
+     g.paid.toLocaleString('en-US')+' paid orders from 2,000 starts. The longer-term aim is 1,500 in a comparable week at $4 in fees per order.'
+   const assignment=includeShift&&claim.dupes?
+     '<div class="db-shift"><strong>'+claim.closures+' of 6 charge reviews finished by 8 PM · '+claim.open+' pending</strong>'+
+       '<p>'+e(t.timeNote+' '+t.estimate)+'</p>'+
+       (t.assigned.length?'<details><summary>Who reviewed each charge?</summary>'+
+         '<p>Each check takes five minutes. Camila’s team reserves blocks before doors open. Camila handles overflow after 8 PM. Daniel can help only after rollback prep.</p>'+
+         '<ol>'+t.assigned.map(b=>'<li><b>'+e(b.owner)+'</b><span>'+time(b.start)+' – '+time(b.end)+'</span><em>'+(b.complete?'Done':'Estimated')+'</em></li>').join('')+'</ol></details>':'')+
+     '</div>':''
+   return '<section class="db-goal">'+
+     '<h2>Business result &nbsp; <small>'+(tracking?'Event tracking':'Mobile checkout')+'</small></h2>'+
+     '<div class="db-strip">'+values+'</div>'+
+     '<p>'+e(note)+'</p><p><b>Next action</b> · '+e(g.next)+'</p>'+assignment+'</section>'
+ }
  function manager(s,o){
    const r=review(s)
    const source=r.generated?'AI review · '+r.provider:'Guided review'
    const ai=r.generated?'':AI.ready()?btn('ending-ai','',i('bolt',15)+' Generate AI review','db-cta'):btn('ai','',i('bolt',15)+' Enable AI review','db-cta')
    return '<article class="db-paper"><section class="db-lead"><div class="eyebrow">Performance review'+(s.retry?' · Noon replay':s.quick?' · Practice':'')+'</div><h1 tabindex="-1">'+e(o.title)+'</h1>'+
      '<div class="db-strip">'+label('Project',o.project)+label('Sofia’s verdict',o.verdict)+label(s.quick?'Sample skills':'Skills met',o.ready+' / 6')+'</div></section>'+
+     product(s,true)+
+     (typeof Dispatch!=='undefined'?Dispatch.review(s):'')+
      (s.retry?comparison(s.retry,o):'')+
+     (s.earlierReview?'<details class="db-compare"><summary>Saved review from the earlier edition</summary><strong>'+e(s.earlierReview.title)+' · '+e(s.earlierReview.verdict)+'</strong><p>'+e(s.earlierReview.review)+'</p><p>The current report uses the updated scoring rules. This completed case does not affect career pay.</p></details>':'')+
      '<div class="db-columns"><div class="db-manager"><div class="db-speaker">'+face('sofia',56)+'<div><b>Sofia Reyes</b><small>'+(loading?'Reviewing your decisions…':e(source))+'</small></div>'+(!loading?listen('sofia',r.text):'')+'</div>'+
      '<p class="db-quote" aria-live="polite">'+(loading?'Preparing your review…':'“'+e(r.text)+'”')+'</p>'+
      (!loading?'<div class="db-inner-actions">'+ai+(r.attempted&&!r.generated?'<span class="db-note">'+e(r.reason)+'</span>':'')+'</div>':'')+'</div>'+
-     '<aside class="db-path"><div><div class="eyebrow">Your next assignment</div><p>'+e(o.career)+'</p></div><div><div class="eyebrow">Try this next</div><p>'+e(o.next)+'</p></div></aside></div>'+
+     '<aside class="db-path"><div><div class="eyebrow">'+(s.careerResult?.ended?'Final outcome':'Your next assignment')+'</div><p>'+e(s.careerResult?.ended?s.careerResult.endTitle||s.careerResult.title:o.career)+'</p></div><div><div class="eyebrow">Try this next</div><p>'+e(o.next)+'</p></div></aside></div>'+
+     (typeof Lesson!=='undefined'?Lesson.view(s):'')+
+     (typeof Coach!=='undefined'?'<div class="db-inner-actions">'+btn('coach','',i('users',16)+' Ask for advice','db-cta')+'</div>':'')+
+     (typeof Company!=='undefined'?Company.curtain(s):'')+
+     (typeof Career!=='undefined'&&typeof Outcomes.impact==='function'?Career.impact(s,Outcomes.impact(s))+Career.card(s):'')+
      '<footer class="db-footer"><div>'+tab('why','Why this ending? '+i('chevron',17),'btn')+tab('team','<span class="db-cluster">'+o.people.slice(0,3).map(r=>face(r.key,28)).join('')+'</span>Team reactions','db-link')+'</div>'+exitActions(s)+'</footer></article>'
  }
 
@@ -164,7 +196,8 @@ const Debrief=(()=>{
    const summary=api.assessment(s)
    const names=['Missing','Needs practice','Independent','Strong evidence']
    return '<article class="db-paper"><div class="db-cap"><div><div class="eyebrow">Level 01 &nbsp; / &nbsp; '+(s.quick?'Sample week':s.independent?'Independent':'Coached')+'</div><h1 tabindex="-1">'+o.ready+' / 6 skills met</h1></div>'+btn('plan-export','',i('download')+' Save work sample','btn alt')+'</div>'+
-    '<p class="db-note">'+(s.quick?'The morning work was supplied. These are sample ratings for the combined week. Complete a full career run for your own evaluation.':'Each skill needs 2 of 3. Open a skill to inspect the evidence. This exercise covers one simulated week.')+'</p>'+
+    '<p class="db-note">'+(s.quick?'The morning work was supplied. These are sample ratings for the combined week. Complete a full career run for your own evaluation.':'Each skill needs 2 of 3. Open a skill to inspect the evidence.')+' The “Own outcomes” grade measures how you monitor and respond. A strong grade can coexist with a shortfall.</p>'+
+    product(s)+
     '<div class="pl-root db-skills"><div class="pl-scores">'+summary.scores.map(({label,n,because,todo})=>
       '<details class="pl-score '+(n<2?'pl-low':'')+'"><summary><span class="pl-badge">'+n+'/3</span><span><strong>'+e(label)+'</strong><small>'+names[n]+'</small></span>'+i('plus',16)+'</summary><p>'+e(because)+'</p><p><b>Try next</b> &nbsp;'+e(todo)+'</p></details>').join('')+'</div>'+
     '<details class="pl-fold"><summary>'+(s.quick?'Prepared brief':'Your original brief')+' and responses</summary>'+api.preview(s)+['handoff','reply','friday'].map((k,i)=>'<p><b>'+['Sales','Forecast','Friday'][i]+'</b> &nbsp;'+e(api.said(s,k))+'</p>').join('')+'</details></div>'+
@@ -175,13 +208,13 @@ const Debrief=(()=>{
  function view(s,api){
    const o=info(s)
    const content=page==='scene'?scene(s,api,o):page==='review'?manager(s,o):page==='team'?team(s,o):page==='why'?why(s,o):skills(s,api,o)
-   return '<section class="db-screen db-'+o.tone+' db-page-'+page+'">'+navigation(s)+content+'</section>'
+   return (s.careerResult?.fired?Career.notice(s):'')+'<section class="db-screen db-'+o.tone+' db-page-'+page+'">'+navigation(s)+content+'</section>'
  }
  function exportLines(s){
    const o=info(s),r=review(s)
-   return [s.retry?'PRACTICE · Replay from noon. The original week is unchanged.':s.quick?'QUICK PLAY · The morning brief and evidence were provided. Scores are illustrative.':'CAREER · Week one',
-     o.title,'Project · '+o.project,'Evaluation · '+o.verdict,'Sofia Reyes · '+(r.generated?'AI review · '+r.provider:'Guided review'),r.text,'Next assignment · '+o.career,'Next step · '+o.next,
-     '','DECISION TRAIL',...o.why.map(t=>t.label+' • '+t.action+'\n'+t.result),'','TEAM REACTIONS',
+   return [s.retry?'PRACTICE · Replay from noon. The original week is unchanged.':s.quick?'QUICK PLAY · The morning brief and evidence were provided. Scores are illustrative.':'CAREER · Week '+(s.company?.week||1),
+     o.title,'Project · '+o.project,'Evaluation · '+o.verdict,'Sofia Reyes · '+(r.generated?'AI review · '+r.provider:'Guided review'),r.text,s.careerResult?.ended?'Final outcome · '+(s.careerResult.endTitle||s.careerResult.title):'Next assignment · '+o.career,'Next step · '+o.next,
+     ...(typeof Career!=='undefined'&&typeof Outcomes.impact==='function'?Career.lines(s,Outcomes.impact(s)):[]),...(typeof Dispatch!=='undefined'&&Dispatch.lines?Dispatch.lines(s):[]),'','DECISION TRAIL',...o.why.map(t=>t.label+' • '+t.action+'\n'+t.result),'','TEAM REACTIONS',
      ...o.people.map(x=>first(x.key)+' • '+x.mood+' • Rapport change '+signed(x.delta)+' • Trust '+x.trust+'\n'+x.reason+'\n“'+x.comment+'”'),'']
  }
  return {reset,header,view,act,voiceTag,line,exportLines,quickInfo,practice}

@@ -1,7 +1,7 @@
 // Optional integration check with Ollama's local Qwen model already installed.
 'use strict'
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict')
-const code=name=>fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8')
+const code=name=>fs.readFileSync(path.join(__dirname,(['studio','casesA','casesB'].includes(name)?'../archived/studio/':'../dist/')+name+'.js'),'utf8')
 const provider={kind:'ollama',model:'qwen2.5:3b'}
 const runtime={window:{},console,document:{addEventListener(){},getElementById(){return null}},setTimeout,clearTimeout,fetch,AbortController}
 vm.createContext(runtime)

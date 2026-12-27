@@ -13,7 +13,7 @@ const Work=(()=>{
  }
  const limits={issue:420,email:600,reply:800,ask:1400,challenge:690,data:1000,analyze:920,prd:1550}
  const e=v=>esc(v), btn=(action,id,body,cls='btn')=>'<button type="button" class="'+cls+'" data-a="work-'+action+'" data-id="'+e(id)+'">'+body+'</button>'
- let state,studio=false,area,doc,choices=[],problem='',scope
+ let state,area,doc,choices=[],problem=''
  function badge(){
   return btn('ai','',icon('bolt',17)+'<span>Ask AI</span><i></i>','engineBadge workBadge'+(AI.ready()?' connected':''))
  }
@@ -26,16 +26,6 @@ const Work=(()=>{
    function add(k,v,n){
     if(!v?.body?.trim())return
     list.push({k,title:sample(v.title,85),body:sample(v.body,n)})
-   }
-   if(studio){
-    const st=s.studio,c=[...st.custom,...window.TrainingCases].find(x=>x.id===st.id)
-    if(c&&scope){
-      add('case',{title:c.title,body:[c.role,c.scene,c.question].join('\n')},1700)
-      add('casework',{title:'My response so far',body:[...scope.answers,scope.text].join('\n')},850)
-      add('push',{title:'Manager feedback',body:scope.push})
-      if(scope.answers.length>=2)add('twist',{title:'New information',body:c.twist})
-    }
-    return list
    }
    if(['chat','call'].includes(s.page)&&s.contact)add('chat',Chat.assistant(s),1100)
    if(s.page==='desk')add('desk',Desk.assistant(s),1000)
@@ -52,13 +42,11 @@ const Work=(()=>{
    return list
  }
  const active=()=>area.history.find(x=>x.id===area.focus)
- function open(s,preset='',inCase=false){
-    state=s;studio=inCase;problem=''
-    scope=studio?s.studio.runs.find(r=>r.id===s.studio.id):s
-    if(!scope)return false
-    area=scope.assistant??={history:[],serial:0,usedAI:0,usedGuided:0}
+ function open(s,preset=''){
+    state=s;problem=''
+    area=s.assistant??={history:[],serial:0,usedAI:0,usedGuided:0}
     choices=sources(s)
-    const key=(studio?'case':s.page+'-'+s.tool+'-'+s.contact)+'-'+s.phase+'-'+(studio?scope.answers.length:s.min)
+    const key=s.page+'-'+s.tool+'-'+s.contact+'-'+s.phase+'-'+s.min
     const old=area.composer
     const same=old?.key===key
     if(!same||preset){
@@ -119,8 +107,8 @@ const Work=(()=>{
    return '<details class="wa-info"><summary>Check the math · '+e(nums?'selected segment':'all mobile')+'</summary><p>Tracked completions per start<br>'+a+' ÷ '+n+' = '+pct(a*100/n)+'%<br>'+b+' ÷ '+n+' = '+pct(b*100/n)+'%</p><p>'+value+' Check settled orders separately.</p></details>'
  }
  function review(h){
-   const contact=!studio&&state.page==='chat'&&state.contact
-   const targets=studio?[['case','Case response · 950']]:state.phase==='play'?[...(contact?[['reply','Message '+Chat.people[contact].name.split(' ')[0]+' · 900']]:[]),['notes','Field notes · 6,000'],['issue','New ticket · 420'],['email','Email draft · 600'],['diagnosis','Diagnosis · 460'],['rationale','Brief rationale · 700']]:[]
+   const contact=state.page==='chat'&&state.contact
+   const targets=state.phase==='play'?[...(contact?[['reply','Message '+Chat.people[contact].name.split(' ')[0]+' · 900']]:[]),['notes','Field notes · 6,000'],['issue','New ticket · 420'],['email','Email draft · 600'],['diagnosis','Diagnosis · 460'],['rationale','Brief rationale · 700']]:[]
    const preferred=targets.some(([k])=>k===h.kind)?h.kind:h.kind==='challenge'?'rationale':'notes'
    return '<div class="wa-grid"><section class="wa-form"><div class="spread"><small class="eyebrow">'+(h.mode==='AI'?'Local AI':'Guided template')+' · editable draft</small><small id="wa-length">'+h.edit.length+' characters</small></div><label>Title or subject<input data-wa="title" maxlength="72" value="'+e(h.title)+'"></label><label>Working draft<textarea rows="7" data-wa="edit" maxlength="2300">'+e(h.edit)+'</textarea></label>'+
    (targets.length?'<div class="wa-transfer"><select id="wa-target" aria-label="Destination for draft">'+targets.map(([id,name])=>'<option value="'+id+'" '+(preferred===id?'selected':'')+'>'+e(name)+'</option>').join('')+'</select>'+btn('use','','Insert draft')+'</div><p class="wa-fine">Insertion opens an editor. You still decide what to send or submit.</p>':'')+
@@ -161,7 +149,7 @@ const Work=(()=>{
      if(r&&kind==='challenge')r.draft='Assumption · '+r.assumption+'\nRisk · '+r.consequence+'\nTest · '+r.test
      const result=r||template(kind,records)
      const item={id:++area.serial,kind,mode:r?'AI':'Guided',prompt,title:result.title.slice(0,72),edit:result.draft,original:result.draft,check:result.check,checkNote:'',sources:records.map(x=>({...x}))}
-     area.history.unshift(item);area.history.length=Math.min(studio?4:12,area.history.length)
+     area.history.unshift(item);area.history.length=Math.min(12,area.history.length)
      if(r)area.usedAI++;else area.usedGuided++
      area.focus=item.id;problem='';refresh()
     })
@@ -171,12 +159,7 @@ const Work=(()=>{
     if((target==='email'&&t?.length>600)||(target==='issue'&&t?.length>420)){problem='Shorten the draft to fit the selected editor. Your original draft is saved.';return refresh()}
     if(!t){problem='Write something in the draft first.';return refresh()}
     let ok=false
-    if(studio){
-      if(target==='case'&&!scope.report&&scope.answers.length<3){
-        const combined=[scope.text,t].filter(Boolean).join('\n')
-        if(combined.length<=950){scope.text=combined;ok=true}
-      }
-    }else if(state.phase==='play'){
+    if(state.phase==='play'){
       if(target==='notes'){
         const value=[state.notes,t].filter(Boolean).join('\n\n')
         if(value.length<=6000){state.notes=value;state.page='log';state.tab=2;state.from='hub';ok=true}
@@ -189,8 +172,8 @@ const Work=(()=>{
     G.save();G.toast('Draft inserted · review it before you commit.');G.render(true)
     return false
  }
- function act(a,id,s,inCase){
-    if(a==='work-ai')return open(s,id,inCase)
+ function act(a,id,s){
+    if(a==='work-ai')return open(s,id)
     if(!area)return false
     problem=''
     const h=active()

@@ -2,7 +2,7 @@
 
 Open each level on a task the player can try. Let coworkers interrupt with decisions that change what happens next. Show the outcome in the workplace, with a deeper skills review available on demand.
 
-Use the same underlying design exercise in different workplaces. Aced’s [Product Sense Interviews Explained](https://www.youtube.com/watch?v=S4W8SqnpLos) informed this sequence. The scenarios, role-play and prototype logic are original. The game also links to the lesson from The Last Ferry Home in Case Studio.
+Use the same underlying design exercise in different workplaces. Aced’s [Product Sense Interviews Explained](https://www.youtube.com/watch?v=S4W8SqnpLos) informed this sequence. The scenarios, role-play and prototype logic are original.
 
 ## Reusable decisions
 

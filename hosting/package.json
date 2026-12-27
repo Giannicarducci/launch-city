@@ -1,0 +1,13 @@
+{
+  "name": "hosting",
+  "version": "1.0.0",
+  "description": "Launch City browser-only Google sign-in and private careers",
+  "scripts": {
+    "build": "esbuild provider.mjs --bundle --minify --format=esm --outfile=../dist/account.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.0",
+    "firebase": "13.5.1"
+  },
+  "private": true
+}

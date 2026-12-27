@@ -50,6 +50,7 @@
 .cc-mine p{border-radius:17px 3px 17px 17px;color:#e6fff8;background:#125353}
 .cc-mine .cc-stamp{color:var(--mint)}
 .cc-proof{font-size:14px;margin-top:4px}
+.cc-action-label{margin-top:7px;padding:5px 0 0;border-top:1px solid var(--line);font-size:13px;font-weight:700;line-height:1.35;color:var(--fg);overflow-wrap:anywhere}
 .cc-proof summary,.cc-memory summary{padding:5px 0;font-weight:700}
 .cc-proof summary svg{margin:0 3px}
 .cc-proof>div,.cc-memory p{color:var(--fg);margin:6px 0}
@@ -132,5 +133,12 @@
 .cc-main .cc-status:hover{background:#324359;color:white}
 .cc-warning{color:#ffd692;max-width:52ch;font-size:13px;line-height:1.4;margin-top:6px}
 .cc-turn .cc-retry{min-height:27px;border-bottom:1px dotted #72f8d280;font-size:13px;margin-top:4px}
+.cc-clarify .cc-stamp{color:var(--mint)}
+.cc-clarify p{background:#152c40;border:1px solid #41637a}
+.cc-past .cc-stamp{color:var(--gold)}
+.cc-past p{background:#302b39;border-left:3px solid var(--gold)}
+.cc-rephrase{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cc-rephrase .cc-mode{border:1px solid #72f8d24d;border-radius:9px;padding:7px 10px;min-height:36px;text-align:left}
+.cc-rephrase .cc-mode:last-child{color:var(--muted);border-color:var(--line)}
 @media(max-width:560px){.cc-status{font-size:12px;padding:2px 7px;min-height:30px}.cc-custom label{font-size:13px}.cc-bar .cc-mode:not(.cc-status){font-size:12px}.cc-bar .cc-mode svg{display:none}}
 

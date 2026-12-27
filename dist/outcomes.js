@@ -2,6 +2,7 @@
 // distinct evidence. The model may paraphrase a review, never choose a result.
 const Outcomes = (() => {
   'use strict'
+  const impact=s=>window.Plan.sceneAPI.impact(s)
   const names = {val:'Val',daniel:'Daniel',camila:'Camila',vanessa:'Vanessa',marcus:'Marcus',sofia:'Sofia'}
   const keys = Object.keys(names)
   const clip = (s,n=170) => {
@@ -86,7 +87,7 @@ const Outcomes = (() => {
     const take=(project,result,review,next)=>({project,result,review,next})
     if(f.expected==='stop')return take(
       f.ok?'Release paused':partial?'Recovery incomplete':choice==='expand'?'Rollout blocked':'Charges unresolved',
-      'The patch lifted paid orders to 1,480. Six buyers were charged twice.',
+      'The patch lifted paid orders to '+f.paid.toLocaleString('en-US')+'. Six buyers were charged twice.',
       f.ok?'You stopped the rollout when six duplicate charges surfaced.':partial?
         'You paused the rollout but left six buyers without a charge review.':
         'Six buyers were charged twice. Your order left them without a safe recovery plan.',
@@ -116,10 +117,10 @@ const Outcomes = (() => {
         'Keep the repaired reporting live. Route missing receipts to Support and monitor orders.')
     return take(
       f.ok?'Rollback live on time':choice==='expand'?'Rollout blocked':'Handoff stalled',
-      'The rollback recovered 260 orders with no duplicate charges. That still leaves 40 below baseline.',
-      f.ok?'You kept the working form live after the rollback recovered 260 orders.':
+      'The rollback recovered '+(f.paid-1200)+' orders with no duplicate charges. That still leaves '+(1500-f.paid)+' below baseline.',
+      f.ok?'You kept the working form live after the rollback recovered '+(f.paid-1200)+' orders.':
         'The rollback restored orders. Your dispatch made a working checkout harder to use.',
-      f.ok?'Investigate the remaining 40-order gap before testing a replacement.':
+      f.ok?'Investigate the remaining '+(1500-f.paid)+'-order gap before testing a replacement.':
         'Keep the previous form active and ask Support to verify receipts before any wider rollout.')
   }
 
@@ -131,6 +132,7 @@ const Outcomes = (() => {
     const eventSource=p.oncall?.forecast?.source==='events'&&sound&&p.reply==='loss'
     const result=!ledger&&p.reply==='ask'?'You held the forecast until Finance can match payments.':
       p.reply==='gross'?'Ticket value includes $40 for the venue. Afterglow keeps a $4 fee.':
+      p.reply==='unknown'&&p.oncall?.forecast?.source==='events'?'App screens alone cannot establish a fee change. Verify unique payments with Finance.':
       p.reply==='unknown'?'Marcus still needs a fee figure or a verification plan.':
       !ledger?'The fee claim had no independent payment check.':
       eventSource?'The $1,200 drop matched the ledger. Cite settled orders next time so Marcus can verify it.':
@@ -154,7 +156,7 @@ const Outcomes = (() => {
       return x.mood==='Uneasy'&&x.rows.some(r=>r.id==='blame'||r.id==='personal-boundary')&&
         !x.rows.some(r=>r.id==='repair')
     })
-    const d=delivery(s,f),project=d.project
+    const d=delivery(s,f),project=d.project,trade=impact(s)
     const stopped=f.expected==='stop',delayed=stopped||f.expected==='fix'||f.expected==='reconcile'
     const blocked=work.find(j=>!api.feasible(j))
     const handoff=p.handoff==='clarify'
@@ -171,8 +173,11 @@ const Outcomes = (() => {
     if(conduct)row('Team · '+names[conduct],'A personal remark crossed a line.','The conversation ended without a repair.','risk')
     row('Sprint · '+work.reduce((n,j)=>n+j.days,0)+' of 10 days',work.map(j=>j.title).join(' · '),
       d.result+(blocked?' '+api.problem(blocked):''),blocked||f.expected==='fix'?'mixed':stopped?'risk':'strong')
+    row('Capacity · Friday',trade.waste?trade.issues.join(' '):'The team reserved '+trade.recovery+' urgent review slot'+(trade.recovery===1?'':'s')+' and ran '+trade.insights+' buyer interview'+(trade.insights===1?'':'s')+'.',
+      trade.summary,trade.waste||trade.open>=4?'mixed':'strong')
     row('Noon · VIP date',api.said(s,'handoff'),(repaired?'You corrected a prior commitment. ':'')+scope,handoff?'strong':p.handoff==='commit'?'risk':'mixed')
     row('Noon · Fee forecast',api.said(s,'reply')||'No specific fee update.',money.result,money.sound?'strong':'mixed')
+    row('Friday · '+(s.variant?'Event matching':'Checkout results'),trade.goal.report,trade.goal.next,trade.goal.met?'strong':'mixed')
     row('Friday · Dispatch',api.said(s,'friday')||'A different intervention.',door.text,f.ok?'strong':'risk')
 
     // A safety failure always wins over a high average. A delayed project,
@@ -182,6 +187,10 @@ const Outcomes = (() => {
       return {id,title,verdict,tone,project,review,observation:d.review,career,next,people,why,ready}
     }
     if(!f.ok){
+      if(p.oncall?.dispatch?.retry)return ending('charge-recovery',stopped?'Six cases still open':'Repeat payment blocked','Release at risk','risk',
+        'Val stopped the request for a second payment. An absent ticket does not prove a failed charge.',
+        'Sofia joins the recovery. Payment retries are on hold.',
+        'Check the original payment record with Support. Contact affected buyers before asking them to try again.')
       if(stopped)return ending('charge-recovery','Six cases still open','Release at risk','risk',
         'I need a named owner for every affected buyer.','Sofia joins the recovery. Expansion waits for verified resolutions.')
       if(p.friday==='expand')return ending('blocked','Val holds the rollout','Needs intervention','risk',
@@ -214,6 +223,13 @@ const Outcomes = (() => {
       blocked?api.problem(blocked):'You put technical rollback outside Engineering.',
       'Daniel reviews the release plan with you before another change.',
       blocked?'Revise that scope and confirm the effort with the owner.':'Let Daniel own rollback and agree on the trigger for it.')
+    if(trade.waste)return ending('rework','The cost of a second fix','Priorities need work','mixed',
+      trade.issues[0],'Sofia asks you to revise the next sprint with Daniel.',
+      'Name the evidence for each repair and replace any repeated work with the most urgent unmet need.')
+    if(trade.open>=4||trade.wait>=25&&trade.backlog>=8)
+      return ending('overload',trade.open>=4?'The recovery queue':'Two queues, one team','Staffing gap','mixed',
+        trade.summary,'You take the next support shift. Camila joins your capacity review.',
+        'Reserve help before opening. Pick recovery work, a door test or standby coverage based on the bottleneck.')
     const weak=scores.slice().sort((a,b)=>a.n-b.n)[0]
     const feedback={
       'Understand users':'I’m missing the link between a real customer’s experience and the work we picked.',
@@ -221,13 +237,33 @@ const Outcomes = (() => {
       'Set direction':'I’m still looking for the link between your evidence and the work that got a slot.',
       'Lead delivery':'I need a plan with the right release owner and realistic effort.',
       'Align people':'I need to see how you checked expectations with the people doing the work.',
-      'Own outcomes':'I need an earlier or more specific check that tells us when to step in.'
+      'Own outcomes':weak.review
     }
     if(ready<6)return ending('developing',delayed?'Time bought, work left':'A promising start',
       ready>=4?'Progressing':'Needs coaching','mixed',feedback[weak.label],
       'You keep the follow-up. Bring one fresh decision to your next review.',weak.todo)
     const aligned=repaired?'You also corrected the VIP promise before it became the plan.':
       f.host?'Sales and Engineering agreed on a limited list test.':'You kept the unapproved VIP date off the calendar.'
+    if(stopped&&trade.open)return ending('followup','A pause with unfinished calls','Recovery under way','mixed',
+      trade.open+' charge review'+(trade.open===1?' is':'s are')+' pending. Keep a person on each until closure.',
+      'You lead the remaining calls with Camila. Daniel waits for a clean check.',
+      'Verify the remaining cases and reserve more capacity next time.')
+    if(!trade.queue&&trade.bugs===0)return ending('stability','A quiet pager, a longer line','Sound judgment','strong',
+      'Both urgent bugs have owners and a fix. Guests waited '+trade.wait+' minutes.',
+      'You lead the next door test with Val.','Measure wait times against a separate line at the next event.')
+    if(!trade.queue&&trade.insights)return ending('insight','The interviews pay off','Sound judgment','strong',
+      'The team collected '+trade.insights+' buyer interview'+(trade.insights===1?'':'s')+'. Val is still running one line.',
+      'You own the first prototype with a returning guest.','Test a shorter path with one buyer and one host.')
+    if(!trade.queue&&trade.bugs===1)return ending('triage','One more debug shift','Sound judgment','strong',
+      'Support had capacity, but the second urgent bug still needs a fix.',
+      'Daniel asks you to run the next incident review.','Give the second bug a deadline and update Val on the wait at the door.')
+    if(trade.queue&&trade.insights)return ending('discovery','A list worth testing','Strong judgment','strong',
+      'You paired the list trial with buyer interviews. Staff clocked a '+trade.wait+'-minute wait.',
+      'You own the next Friday door experiment.','Compare Friday’s list against a similar shift with the old workflow.')
+    if(trade.queue&&trade.bugs<2)return ending('prepared','Prepared for the rush','Strong judgment','strong',
+      'The list kept the wait to '+trade.wait+' minutes. '+(trade.bugs?'One urgent bug is still open. ':'Both urgent bugs are closed. ')+(trade.backlog?'Support has '+trade.backlog+' routine case'+(trade.backlog===1?'':'s')+' left.':'The routine queue is clear.'),
+      trade.backlog?'You and Camila set the follow-up schedule.':trade.bugs?'You and Daniel own the remaining defect.':'You and Val review the door trial.',
+      trade.backlog?'Verify each outstanding ticket and get a closure time from Support.':trade.bugs?'Agree on a fix owner and a retest deadline before widening the release.':'Compare the door wait with a similar Friday and check for guests turned away.')
     if(stopped)return ending('contained','A delay you can defend','Strong judgment','strong',aligned,
       'You lead the buyer follow-up and the next release review.')
     if(f.expected==='reconcile')return ending('manual','The list saves the night','Strong judgment','strong',aligned,
@@ -237,5 +273,5 @@ const Outcomes = (() => {
     return ending('delivered',repaired?'A promise repaired':'On time, in sync','Strong review','strong',aligned,
       'Sofia gives you the lead at the next release review.')
   }
-  return {evaluate}
+  return {evaluate,impact}
 })()

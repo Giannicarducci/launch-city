@@ -1,0 +1,243 @@
+// Exercise both career paths through the same saved ledger. The checkout
+// helper drives actual controls. Mission fixtures isolate career consequences
+// from the separate investigation, staffing and skill assessment tests.
+'use strict'
+const assert=require('node:assert/strict')
+const vm=require('node:vm')
+const {start,state}=require('./harness.cjs')
+const {play,reset}=require('./career.cjs')
+reset()
+const g=start()
+const [C,Company]=vm.runInContext('[Career,Company]',g.ctx)
+// These isolated career fixtures render the panel directly without the
+// application’s active window. Normal buttons and ledger operations are real.
+g.ctx.G.modal=()=>{};g.ctx.G.save=()=>{}
+const clean={id:'discovery',title:'Empty discovery feed',critical:false,goal:true,healed:true,
+  ready:6,led:2,missing:[],net:175,reason:'A verified fix reached the right audience.',rival:true,answered:true,seed:103}
+const risk={...clean,goal:false,critical:true,healed:false,ready:3,net:-340,reason:'The lead published stale times.'}
+const open=(old=null,story=true)=>{
+ const s={phase:'play',min:550,player:'Gianni',roster:{},ev:{},alerts:[],notes:'',log:[],met:{},read:{}}
+ if(story)s.story={id:'test'}
+ if(old)C.inherit(old,s)
+ C.init(s)
+ assert(!s.company)
+ return s
+}
+const finish=(s,o=clean)=>{
+ s.phase='done'
+ const r=C.mission(s,o)
+ assert(r)
+ const p=s.career
+ assert.equal(p.weeks,r.n)
+ assert.equal(p.history.at(-1).rep,p.rep)
+ assert.equal(p.history.at(-1).net,o.net)
+ assert.equal(p.history.at(-1).reserve,p.reserve)
+ assert.equal(r.finance.opening+r.finance.net,p.reserve)
+ assert.equal(r.rivalBefore+r.rivalChange,r.rivalAfter)
+ assert.equal(r.rivalAfter,r.rivalKey==='joel'?p.joel:p.rival)
+ assert.equal(r.before+r.reasons.reduce((n,x)=>n+x.points,0),p.rep)
+ assert.equal(r.office.goal,o.goal)
+ assert(!s.company)
+ assert(!s.crisis)
+ for(const text of [C.card(s),C.profile(s),C.lines(s,null).join(' ')]){
+   assert.doesNotMatch(text,/undefined|NaN|\[object Object\]|\bpaid orders\b|sandbox ticket|duplicate charge reviews/)
+ }
+ const saved=JSON.stringify(s)
+ assert.equal(C.mission(s,risk),r)
+ assert.equal(JSON.stringify(s),saved)
+ return r
+}
+const promotion=(s,fail=false)=>{
+ const q=s.careerResult.panel
+ assert(q&&!q.done)
+ assert.match(C.panel(s),/Round 1/)
+ for(let i=0;i<2;i++){
+   const good=(3-q.offsets[i])%3
+   C.select(s,'interview',i+'-'+(i===1&&fail?(good+1)%3:good))
+ }
+ assert(q.done)
+}
+// A poor review alone never ends the career. Resolve the plan or face dismissal.
+const first=open()
+assert.equal(C.mission(first,clean),undefined)
+assert.equal(first.career.weeks,0)
+const warn=finish(first,risk)
+assert(!warn.fired&&!warn.ended&&first.career.pip)
+assert.match(C.notice(first),/Final warning/)
+assert.match(C.profile(first),/stale times/)
+assert(!warn.offer&&!warn.panel)
+const second=open(JSON.parse(JSON.stringify(first)))
+assert.match(C.notice(second),/at least five skills/)
+const fired=finish(second,{...clean,ready:4,healed:false,reason:'No follow-up owner named.'})
+assert(fired.fired&&fired.ended)
+assert.equal(fired.exit,'performance')
+assert(!fired.panel&&!fired.offer)
+assert.match(C.card(second),/Game over · You’re fired/)
+assert.match(C.profile(second),/stale times.*No follow-up owner named/)
+assert.equal(C.select(second,'sign','leave'),false)
+const restart=open(second)
+assert.equal(restart.career.contracts,1)
+assert.equal(restart.career.alumni.at(-1).exit,'performance')
+assert.deepEqual([restart.career.weeks,restart.career.rank,restart.career.rep,restart.career.reserve],[0,0,50,6200])
+assert(!restart.career.pip)
+assert.equal(C.notice(restart),'')
+const repair=open(first)
+const safe=finish(repair,{...clean,ready:5})
+assert(!safe.ended&&!safe.office.qualify&&!repair.career.pip)
+assert(repair.career.office.earned.some(x=>x.id==='recovery'))
+assert.match(C.card(repair),/Back in the room/)
+assert(!C.notice(repair))
+assert(finish(open(repair)).office.qualify)
+const feedback=open()
+const missing=finish(feedback,{...clean,led:0,answered:false})
+assert(!missing.office.qualify&&!missing.fired&&!feedback.career.pip)
+assert.equal(missing.rivalChange,3)
+const absent=open()
+absent.roster.alex='quiet'
+assert.equal(finish(absent).rivalChange,0)
+// A pitch from Joel still matters if Alex is off duty. The board compares
+// the presenter, and the panel can only transfer points to that colleague.
+const pitch=open()
+pitch.roster.alex='quiet'
+pitch.story.team={rivalKey:'joel'}
+assert.match(C.profile(pitch),/Joel Clervant/)
+const taken=finish(pitch,{...clean,rivalKey:'joel',answered:false,led:0})
+assert.equal(taken.title,'Joel gets the spotlight')
+assert.equal(taken.rivalKey,'joel')
+assert.equal(taken.rivalChange,3)
+assert(!taken.joel.answered&&!taken.alex)
+assert.equal(pitch.career.rival,52)
+assert.equal(pitch.career.joel,55)
+assert.match(C.card(pitch),/Joel Clervant · 55/)
+assert.match(C.lines(pitch).join(' '),/Joel took the floor/)
+assert.doesNotMatch(C.profile(pitch),/Alex Cruz · rival PM/)
+const tied=open(pitch)
+Object.assign(tied.career,{rep:56,rival:94,joel:64})
+tied.career.office.streak=1
+const defended=finish(tied,{...clean,rivalKey:'joel'})
+assert(defended.joel.answered&&defended.panel)
+assert.equal(tied.career.rep,tied.career.joel)
+assert.equal(tied.career.rival,94)
+const withdrawn=JSON.parse(JSON.stringify(tied))
+C.select(withdrawn,'interview','0-0')
+const replacement=open(withdrawn)
+assert.equal(replacement.career.joel,66)
+assert.equal(replacement.career.rival,94)
+promotion(tied,true)
+assert.equal(defended.title,'Joel wins the board seat')
+assert.equal(defended.rivalAfter,66)
+assert.equal(tied.career.rival,94)
+const alexWeek=open(tied)
+const owner=finish(alexWeek,{...clean,rivalKey:'alex'})
+assert(owner.alex.answered&&!owner.joel)
+assert.equal(alexWeek.career.joel,66)
+assert.equal(alexWeek.career.rival,92)
+assert.match(C.card(alexWeek),/Alex Cruz · 92/)
+const held=open()
+assert(!finish(held,{...clean,missing:['Obtain independent verification']}).office.qualify)
+assert.match(C.card(held),/Obtain independent verification/)
+for(const reserve of [2000,2001]){
+ const company=open()
+ const result=finish(company,{...clean,net:reserve-6200})
+ assert.equal(result.fired,reserve===2000)
+ assert.equal(result.exit,reserve===2000?'reserve':'')
+ assert(!result.fired||!result.office.qualify)
+ assert.match(C.card(company),/\$2,000/)
+}
+for(const flag of ['quick','retry']){
+ const s=open()
+ s[flag]=true;s.phase='done'
+ assert.equal(C.mission(s,risk),undefined)
+ assert(!s.careerResult&&!s.career.weeks)
+}
+// Promotions, interviews and the recruiting offer survive a round trip through JSON.
+const a=open()
+assert(finish(a).office.qualify)
+const b=open(a)
+const qualified=finish(b,{...clean,id:'shuttle',title:'Last ferry'})
+assert.equal(qualified.panel.keys[0],'shuttle')
+assert.match(C.panel(b),/ferry/)
+const lost=open(a)
+finish(lost)
+promotion(lost,true)
+assert(!lost.careerResult.fired&&!lost.careerResult.ended)
+assert.equal(lost.career.rank,0)
+assert.equal(lost.career.office.streak,1)
+promotion(b)
+assert.equal(b.career.rank,1)
+assert.equal(b.careerResult.salary,118000)
+assert.equal(b.careerResult.offer,132000)
+const left=JSON.parse(JSON.stringify(b))
+C.select(left,'sign','leave')
+assert(left.careerResult.ended&&!left.careerResult.fired)
+assert.equal(left.careerResult.exit,'voluntary')
+assert.doesNotMatch(C.card(left),/Game over|You’re fired/)
+assert.equal(open(left).career.alumni.at(-1).exit,'voluntary')
+C.select(b,'sign','stay')
+assert.equal(b.career.rep,63)
+assert.equal(C.select(b,'sign','stay'),false)
+assert.equal(b.career.rep,63)
+// A mission can precede or follow the original game. Never invent last
+// week's queue time or payment records after a non-checkout problem.
+const legacy=open(b,false)
+Company.init(legacy)
+assert.equal(legacy.company.week,3)
+assert.equal(C.returnLine(legacy,'val'),'')
+assert.match(C.returnLine(legacy,'sofia'),/Last ferry/)
+assert.equal(legacy.career.office.streak,0)
+assert.equal(legacy.career.rank,1)
+assert.equal(legacy.career.reserve,6550)
+assert.equal(legacy.company.priorGoal,null)
+assert(!legacy.story)
+reset()
+play({fresh:true,fixed:true,unsafe:true})
+const crossed=open(state())
+assert.match(C.notice(crossed),/Final warning/)
+assert(!finish(crossed).ended)
+assert(!crossed.career.pip)
+assert(!crossed.careerResult.office.qualify)
+reset()
+play({fresh:true,fixed:true,field:true})
+const firstCheckout=state(),combined=open(firstCheckout)
+assert(finish(combined).panel)
+promotion(combined)
+assert.equal(combined.career.rank,1)
+assert.equal(combined.career.weeks,2)
+// Carry the promotion and reserve back to a new checkout, then settle
+// a real completed checkout fixture through the regular rules.
+const third=open(combined,false)
+Company.init(third)
+assert.equal(third.company.week,3)
+assert.equal(third.career.rank,1)
+assert.equal(third.career.reserve,firstCheckout.career.reserve+clean.net)
+assert.deepEqual(third.career.office.bag,combined.career.office.bag)
+const replay=structuredClone(firstCheckout)
+delete replay.careerResult
+Object.assign(replay,{career:third.career,company:third.company,people:{cost:240}})
+const metrics=g.ctx.Plan.sceneAPI.impact(replay)
+const noHire=C.economics({...replay,people:{hire:'Mina Patel'}},metrics,true)
+const withHire=C.economics(replay,metrics,true)
+assert.equal(withHire.closing,noHire.closing-240)
+assert.equal(withHire.rows.filter(x=>x.name==='Onboarding').length,1)
+assert.equal(withHire.net,C.economics(replay,metrics,true).net)
+assert.match(C.budget({...replay,phase:'play'}),/Onboarding/)
+assert.equal(C.economics({...replay,people:{cost:0}},metrics,true).net,noHire.net)
+const posted=C.settle(replay,{ready:6,tone:'strong',id:'new'},metrics)
+assert.equal(posted.finance.opening,combined.career.reserve)
+assert.equal(posted.finance.closing,withHire.closing)
+assert.equal(replay.career.weeks,3)
+assert.equal(replay.career.history.at(-2).mission,clean.title)
+C.settle(replay,{ready:6,tone:'strong',id:'new'},metrics)
+assert.equal(replay.career.weeks,3)
+assert.equal(replay.career.reserve,withHire.closing)
+const compact=JSON.parse(JSON.stringify(combined))
+compact.career.office={streak:1}
+const restored=open(compact,false)
+assert.equal(restored.career.office.streak,1)
+Company.init(restored)
+assert(restored.company.caseId&&restored.career.office.bag.length===6)
+assert.equal(restored.career.office.earned.length,0)
+assert.equal(restored.career.office.marks.length,0)
+const fresh=open(null,false)
+assert(!fresh.career.office)
+console.log('Employment passed · final warning, recovery, firing, cash floor, promotions, rivalry, voluntary resignation, fresh start and cross-track carry.')

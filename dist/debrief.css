@@ -105,6 +105,29 @@
 .db-person .db-reason{margin-top:12px}
 .db-skills.pl-root{margin:18px 0}
 .db-paper>.db-note{margin-top:15px}
+.db-paper .db-goal{border:1px solid #cdeaff33;border-radius:15px;margin:17px 0;padding:17px;background:#07192c99}
+.db-goal h2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:20px}
+.db-goal h2 small{font:15px var(--head);color:var(--mint)}
+.db-goal .db-strip{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.db-goal .db-strip strong{color:var(--fg);font-size:18px}
+.db-goal p{margin-top:6px;color:#ccdeed;line-height:1.4}
+.db-goal b{color:var(--fg)}
+.db-shift{border-top:1px solid #ecf7ff32;margin-top:13px;padding-top:13px}
+.db-shift details{margin-top:5px}
+.db-shift summary{color:var(--mint);cursor:pointer;padding:7px 0}
+.db-shift ol{padding-inline-start:24px;margin:9px 0 0}
+.db-shift li{padding:7px 0;border-top:1px solid #ecf7ff1a}
+.db-shift li::marker{color:var(--muted)}
+.db-shift li b,.db-shift li span{display:inline-block;min-width:26%;margin-right:16px}
+.db-shift li em{font-style:normal;color:var(--gold)}
+@media(max-width:640px){
+ .db-paper .db-goal{padding:13px}
+ .db-goal .db-strip{display:flex;flex-direction:column;gap:6px}
+ .db-goal .db-strip>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+ .db-goal .db-strip>div+div{padding:0;border:0}
+ .db-goal .db-strip strong{text-align:right;font-size:16px}
+ .db-shift li b{display:block}
+}
 .db-paper .fx-report{margin:10px 0 20px}
 .db-skills .pl-fold p{margin:12px 0}
 .db-paper>.db-reason{margin-bottom:12px}

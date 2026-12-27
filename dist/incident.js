@@ -18,7 +18,7 @@ const Incident = (() => {
     if(newer)return ['Same card. New phone.', 'That worked. How many other people got stuck on older phones?']
     if(d.trial.step==='failed')return d.screen==='bank'
       ? ['No charge', 'The card was never charged. Try the same purchase on a newer phone.']
-      : ['No ticket', 'Their wallet’s empty. Let’s try that same card on a newer phone.']
+      : ['No ticket', 'A missing ticket alone can’t rule out a charge. Check the bank. Use the newer phone for a separate sandbox test.']
     return d.screen==='bank'
       ? ['They paid.', 'The $44 charge went through. We could have charged them twice.']
       : ['There’s the ticket.', 'They’ve got a ticket, even without a receipt. How often does that happen?']
@@ -79,12 +79,19 @@ const Incident = (() => {
     const [title,line]=quote(d)
     return '<section class="in-scene">'+phone(s,d)+
       '<div class="in-side"><div class="in-caption" aria-live="polite"><div class="in-location">'+icon('pin',16)+' Mirage &nbsp; / &nbsp; Checkout replay</div>'+
+      (!s.independent&&d.screen==='pay'?'<span class="dc-label">Investigate the payment. Choose 3 priorities by noon.</span>':'')+
+      (s.company&&d.screen==='done'?'<p class="dc-info"><b>'+G.esc(Company.scenario(s)[0])+'</b> · '+G.esc(Company.scenario(s)[3])+'</p>':'')+
       '<h1>'+title+'</h1><div class="in-voice">'+button('listen','camila',G.face('camila',48)+'<i>'+icon('sound',15)+'</i>','replay','aria-label="Replay Camila’s message" data-words="'+G.esc(line)+'"')+
       '<div><b>Camila <span>· Support</span></b><p>'+line+'</p></div></div></div>'+
+      (typeof Agents!=='undefined'&&Agents.brief(s)?'<details class="pm-carry"><summary>Last Friday · handoff</summary><p>'+G.esc(Agents.brief(s))+'</p></details>':'')+
+      (s.company&&d.checked&&!s.ev.test?'<p class="dc-info">Finish the sandbox test for promotion credit. '+(d.trial.step==='failed'?'Try the newer phone, then refund its ticket.':'Open Wallet and refund the test order.')+'</p>':'')+
       '<div class="in-links">'+(d.checked?
         button('go','trace',icon('chart')+' Check weekly totals','primary')+
         button('call','daniel',icon('phone')+' Call Daniel','link'):'')+
+        (d.checked?button('nav','map',icon('pin')+' Visit Sol Bay','link'):'')+
         button('go','hub',icon('home')+' HQ','link')+
+        (!d.checked&&s.career&&typeof Career!=='undefined'?Career.badge(s):'')+
+        (s.company&&typeof Company!=='undefined'?Company.teaser(s):'')+
       '</div></div></section>'
   }
   function act(a,id,s){

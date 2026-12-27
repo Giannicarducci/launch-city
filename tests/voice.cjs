@@ -78,6 +78,7 @@ function game({support=true,voices=true}={}){
  if(support)ctx.webkitSpeechRecognition=Recognition
  ctx.window=ctx
  vm.createContext(ctx)
+ vm.runInContext('Math.random=()=>0.19',ctx)
  for(const s of scripts)s.runInContext(ctx)
  function click(a,id='',type='call'){
   const b=el({dataset:{a,id},closest(q){return q==='[data-mic]'?hosts[type]:this}})

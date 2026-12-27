@@ -164,7 +164,7 @@
       ['Repair mobile checkout',5,'Fix the payment form and run a regression test on older devices.','reliability'],
       ['Repair event tracking',3,'Fix missing events and backfill by order ID.','reliability'],
       ['Recover affected orders',2,'Have support verify missing tickets against payment records.','reliability'],
-      ['Triage the backlog',2,'Check severity, merge duplicates and assign the urgent bugs.','reliability'],
+      ['Triage the backlog',2,'Triage and patch both urgent defects in slot one or two. A third-slot start clears only one.','reliability'],
       ['Interview buyers',1,'Observe a checkout and review the customer journey.','discovery'],
       ['Pilot a guest list',2,'Try a manual export with the Mirage host for a single night.','venue'],
       ['Full VIP reservations',15,'Build booking, list management and door check-in. This needs more than one week.','venue']
@@ -174,8 +174,8 @@
       '<div class="ds-estimates">'+projects.map(([name,n,detail,type])=>(!d.filter||d.filter===type)?
       '<details><summary><span>'+name+'</span><b class="'+(n>10?'ds-alert':'')+'">'+n+(n===1?' day':' days')+'</b></summary><p>'+detail+'</p></details>':'').join('')+'</div>')+
       box('Bug queue','<h2>38 open bugs</h2><p>2 high priority · 9 medium · 27 low</p>'+
-      '<div class="ds-issue"><b>AG-421 · High</b><h3>Mobile purchases fall</h3><p>Reported conversion fell on older phones after the new form went live. Compare app events with settled payments.</p>'+btn('new-issue','421','Draft a task','ds-back')+'</div>'+
-      '<div class="ds-issue"><b>AG-424 · High</b><h3>Missing confirmations</h3><p>Buyers cannot find their receipts. Confirm that tickets exist before resending any emails.</p>'+btn('new-issue','424','Draft a task','ds-back')+'</div>'+
+      '<div class="ds-issue"><b>AG-421 · High</b><h3>Retry lock resets</h3><p>Returning to an older phone’s payment form clears the warning about an earlier attempt. The retry guard is separate from the payment form repair.</p>'+btn('new-issue','421','Draft a task','ds-back')+'</div>'+
+      '<div class="ds-issue"><b>AG-424 · High</b><h3>Receipt lookup stalls</h3><p>Support’s search times out on long guest lists. A faster lookup can help verify tickets independently of the app report.</p>'+btn('new-issue','424','Draft a task','ds-back')+'</div>'+
       '<div class="ds-action"><button type="button" data-a="plan-step" data-id="1" class="btn">'+icon('plan')+' Plan priorities</button>'+btn('contact','daniel',icon('chat')+' Message Daniel','btn alt')+'</div>')+'</div>';
     const tabs=[['queue','Backlog & estimates'],['tasks','My issues · '+s.issues.length]];
     const pane=d.board||'queue';
@@ -570,7 +570,7 @@
       const issue=t=>[t.title,t.criteria,t.tradeoff?'Deferred: '+t.tradeoff:'',t.owner?'Owner: '+person(t.owner):'No owner selected',t.days?t.days+' team-days':'',t.stage,t.priority].filter(Boolean).join(' · ');
       if(d.editing&&d.issueDraft)return brief('Issue draft · '+(d.issueDraft.title||'Untitled'),issue(d.issueDraft));
       if(d.board==='tasks'||!s.ev.bugs)return s.issues?.length?brief('My engineering issues',s.issues.map(i=>i.id+' '+issue(i)).join('\n')):null;
-      return brief('Backlog & estimates',s.ev.bugs.body+' High priority reports: mobile purchases fell on older phones, and buyers cannot find receipts. Verify actual payment records.');
+      return brief('Backlog & estimates',s.ev.bugs.body+' High priority defects affect retry locks and receipt lookup. Check actual payment records before changing the checkout or the event counter.');
     }
     if(s.tool==='test'&&d.open)return brief('Ticket sandbox · '+(d.device==='old'?'Older phone':'Newer phone'),['Current step: '+d.step,...(d.trace||[])].join('\n'));
     return null;

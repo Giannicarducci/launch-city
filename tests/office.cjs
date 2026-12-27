@@ -1,276 +1,71 @@
-// Exercise the office through the actual app dispatcher and career save path.
+const {start,state,storage}=require('./harness.cjs')
+const {play,reset}=require('./career.cjs')
 const assert=require('node:assert/strict')
-const vm=require('node:vm')
-const {start,storage,state}=require('./harness.cjs')
-const KEY='launchcity.local.l1.ai2'
-const copy=value=>JSON.parse(JSON.stringify(value))
-const clear=()=>{for(const key of Object.keys(storage))delete storage[key]}
-function launch(seed){
-  clear()
-  if(seed)storage[KEY]=JSON.stringify(seed)
-  const app=start()
-  app.click('start');app.click('nav','hub')
-  return app
-}
-function reload(seed){
-  storage[KEY]=JSON.stringify(seed)
-  const app=start();app.click('start');app.click('nav','hub');return app
-}
-const assign=app=>{
-  for(const [person,task] of [['daniel','qa'],['camila','support'],['vanessa','venue']])
-    app.click('office-assign',person+':'+task)
-}
-
-// A version-two career from before the office existed keeps its evidence,
-// original draft, trust and clock. The new state is initialized only at HQ.
-clear()
-let app=start();app.click('start')
-const legacy=state()
-assert(!legacy.office)
-legacy.min=560
-legacy.ev.test={title:'Existing finding',body:'Keep the original buyer evidence.',source:'Buyer',time:550}
-legacy.notes='My original notes'
-legacy.desk={issueDraft:{title:'Original ticket',criteria:'Preserve these criteria.'},editing:true}
-legacy.relations={daniel:{score:1,history:[{time:550,delta:1,detail:'Original conversation'}]}}
-app=reload(legacy)
-let saved=state(),o=saved.office
-assert.equal(saved.min,560)
-assert.deepEqual(saved.ev,legacy.ev)
-assert.deepEqual(saved.desk,legacy.desk)
-assert.equal(saved.notes,legacy.notes)
-assert.deepEqual(saved.relations.daniel.history,legacy.relations.daniel.history)
-assert.equal(o.version,1)
-assert.equal(o.credits,350)
-assert.equal(o.level,1)
-assert.match(app.app.innerHTML,/The office/)
-
-// Accepting a contract is free; idle/unassigned work cannot consume time.
-app.click('office-accept','mirage')
-assert.equal(state().min,560)
-assert.equal(state().office.contract.id,'mirage')
-const unassigned=copy(state().office)
-app.click('office-work')
-assert.equal(state().min,560)
-assert.deepEqual(state().office,unassigned)
-app.click('office-accept','handoff')
-assert.equal(state().office.contract.id,'mirage')
-
-// One owner per task, and each person can own only one task at a time.
-app.click('office-assign','camila:qa')
-app.click('office-assign','daniel:qa')
-assert.equal(state().office.team.camila.task,'')
-assert.equal(state().office.team.daniel.task,'qa')
-app.click('office-assign','daniel:venue')
-assert.equal(state().office.team.daniel.task,'venue')
-assert(!Object.values(state().office.team).some(member=>member.task==='qa'))
-assign(app)
-app.click('office-work')
-saved=state();o=saved.office
-assert.equal(saved.min,570)
-assert.equal(o.team.daniel.energy,76)
-assert.equal(o.contract.tasks.qa.progress,10)
-assert.equal(o.event,'scope')
-const waiting=copy(o)
-app.click('office-work')
-assert.equal(state().min,570)
-assert.deepEqual(state().office,waiting)
-app.click('office-event','protect')
-assert.equal(state().office.event,null)
-assert.equal(state().office.contract.tasks.qa.need,20)
-assert.equal(state().office.contract.reward,450)
-app.click('office-event','expand')
-assert.equal(state().office.contract.reward,450)
-app.click('office-work')
-app.click('office-collect')
-saved=state();o=saved.office
-assert.equal(saved.min,580)
-assert.deepEqual(o.completed,['mirage'])
-assert.equal(o.credits,800)
-assert.equal(o.level,2)
-assert.equal(o.contract,null)
-const delivered=copy(o)
-app.click('office-collect')
-assert.deepEqual(state().office,delivered)
-
-// Office tiers and actual funds both gate upgrades; repeat purchases are free
-// of side effects. The next contract retains the same canonical clock.
-app.click('office-buy','studio')
-assert.equal(state().office.credits,800)
-assert(!state().office.upgrades.includes('studio'))
-app.click('office-buy','lounge')
-assert.equal(state().office.credits,350)
-assert.deepEqual(state().office.upgrades,['lounge'])
-app.click('office-buy','lounge')
-assert.equal(state().office.credits,350)
-app.click('office-buy','plants')
-assert.equal(state().office.credits,200)
-app.click('office-accept','handoff');assign(app)
-for(let block=0;block<3;block++)app.click('office-work')
-app.click('office-collect')
-assert.equal(state().min,610)
-assert.equal(state().office.level,3)
-assert.equal(state().office.credits,800)
-app.click('office-buy','studio')
-assert.equal(state().office.credits,0)
-assert(state().office.upgrades.includes('studio'))
-const bought=copy(state().office)
-app.click('office-buy','studio');app.click('office-buy','missing')
-assert.deepEqual(state().office,bought)
-app.click('office-accept','studio');assign(app)
-app.click('office-work')
-assert.equal(state().office.contract.tasks.qa.progress,12)
-app.click('office-work')
-assert.equal(state().office.team.daniel.energy,22)
-const exhausted=copy(state().office)
-app.click('office-work')
-assert.equal(state().min,630)
-assert.deepEqual(state().office,exhausted)
-app.click('office-break')
-assert.equal(state().min,635)
-assert.equal(state().office.team.daniel.energy,54)
-app.click('office-work');app.click('office-collect')
-assert.deepEqual(state().office.completed,['mirage','handoff','studio'])
-assert.equal(state().office.credits,850)
-assert.equal(state().office.xp,3)
-app.click('office-accept','mirage')
-assert.equal(state().office.contract,null)
-
-// Reload keeps project rewards, progression, energy and old career content.
-const beforeReload=state()
-app=start();app.click('start');app.click('nav','hub')
-assert.deepEqual(state().office,beforeReload.office)
-assert.deepEqual(state().ev,beforeReload.ev)
-assert.deepEqual(state().desk,beforeReload.desk)
-
-// Practice uses a parked career and cannot mutate its saved office or clock.
-const career=copy(state())
-app.click('menu');app.click('quick-start','0')
-app.click('office-break');app.click('office-buy','plants')
-assert.deepEqual(state(),career)
-app.click('menu');app.click('start');app.click('nav','hub')
-assert.deepEqual(state().office,career.office)
-assert.equal(state().min,career.min)
-
-// Expanding scope changes every job and reward exactly once.
-app=launch()
-app.click('office-accept','mirage');assign(app);app.click('office-work')
-app.click('office-event','expand')
-assert.equal(state().office.contract.reward,650)
-assert(Object.values(state().office.contract.tasks).every(task=>task.need===25))
-app.click('office-event','expand')
-assert.equal(state().office.contract.reward,650)
-for(let block=0;block<2;block++)app.click('office-work')
-app.click('office-collect')
-assert.equal(state().office.credits,1000)
-
-// A mismatched owner makes slower progress; an ordinary break restores 22.
-const training=copy(state())
-training.office.team.daniel.energy=50
-app=reload(training)
-app.click('office-break')
-assert.equal(state().office.team.daniel.energy,72)
-app.click('office-accept','handoff')
-app.click('office-assign','camila:qa')
-app.click('office-work')
-assert.equal(state().office.contract.tasks.qa.progress,6)
-
-// Base coffee and upgraded coffee cap energy, while the noon guard prevents
-// partially advancing work or spending energy after time has run out.
-const nearNoon=copy(state())
-nearNoon.min=711
-nearNoon.office.upgrades=[]
-nearNoon.office.team.daniel.energy=85
-nearNoon.office.team.camila.energy=95
-nearNoon.office.team.vanessa.energy=100
-nearNoon.office.contract={id:'handoff',reward:600,worked:0,eventSeen:false,tasks:{qa:{progress:0,need:25},support:{progress:0,need:25},venue:{progress:0,need:25}}}
-nearNoon.office.team.daniel.task='qa'
-nearNoon.office.credits=0
-app=reload(nearNoon)
-const noonOffice=copy(state().office)
-app.click('office-work')
-assert.equal(state().min,711)
-assert.deepEqual(state().office,noonOffice)
-app.click('office-buy','plants')
-assert.equal(state().office.credits,0)
-assert(!state().office.upgrades.includes('plants'))
-app.click('office-break')
-assert.equal(state().min,716)
-assert.equal(state().office.team.daniel.energy,100)
-assert.equal(state().office.team.camila.energy,100)
-const noMoreBreaks=copy(state().office)
-app.click('office-break')
-assert.equal(state().min,716)
-assert.deepEqual(state().office,noMoreBreaks)
-const late=copy(state());late.office.team.daniel.energy=50
-app=reload(late)
-app.click('office-break')
-assert.equal(state().min,716)
-assert.equal(state().office.team.daniel.energy,50)
-const lateAccept=copy(state());lateAccept.office.contract=null
-app=reload(lateAccept);app.click('office-accept','handoff')
-assert.equal(state().office.contract,null)
-assert.equal(state().min,716)
-
-// Movement updates only the actor transform and nearby prompt. It is free on
-// the shared clock and does not render the app or change any work progress.
-app=launch()
-const walking=copy(state()),beforeScene=app.app.innerHTML
-app.ctx.officeTest=walking
-const oldLookup=app.ctx.document.getElementById
-let transforms=[],saves=0,renders=0,prompt={textContent:''}
-app.ctx.document.getElementById=id=>id==='of-player'?{setAttribute(name,value){transforms.push([name,value])}}:id==='of-nearby'?prompt:oldLookup(id)
-app.ctx.G.save=()=>saves++
-app.ctx.G.render=()=>renders++
-const press=key=>vm.runInContext('Office.key({key:'+JSON.stringify(key)+'}, officeTest)',app.ctx)
-assert.equal(press('d'),true)
-assert.equal(walking.office.player.x,506)
-assert.equal(walking.office.player.y,540)
-assert.deepEqual(transforms.at(-1),['transform','translate(506 540)'])
-assert.equal(walking.min,550)
-assert.equal(saves,1)
-assert.equal(renders,0)
-assert.equal(app.app.innerHTML,beforeScene)
-assert.equal(press('z'),false)
-
-// Solid workstations stop the player rather than allowing them through desks.
-const furniture=JSON.parse(vm.runInContext('JSON.stringify(OfficeScene.obstacles[0])',app.ctx))
-const belowFurniture={x:furniture.x+furniture.w/2,y:furniture.y+furniture.h+17}
-walking.office.player=copy(belowFurniture)
-const saveCount=saves,transformCount=transforms.length
-press('w')
-assert.deepEqual(copy(walking.office.player),belowFurniture)
-assert.equal(saves,saveCount)
-assert.equal(transforms.length,transformCount)
-
-// The collaboration table becomes an obstacle only after installing studio.
-const studioTable=JSON.parse(vm.runInContext('JSON.stringify(OfficeScene.getObstacles({upgrades:["studio"]}).at(-1))',app.ctx))
-const belowTable={x:studioTable.x+studioTable.w/2,y:studioTable.y+studioTable.h+17}
-walking.office.player=copy(belowTable)
-walking.office.upgrades=[]
-press('w')
-assert.equal(walking.office.player.y,belowTable.y-16)
-walking.office.player=copy(belowTable)
-walking.office.upgrades=['studio']
-press('w')
-assert.equal(walking.office.player.y,belowTable.y)
-
-// World bounds hold, prompts track nearby teammates, and E opens their team
-// panel. Movement outside HQ and while reading the briefing is ignored.
-walking.office.player={x:65,y:580}
-press('a');press('s')
-assert.deepEqual(copy(walking.office.player),{x:65,y:580})
-const danielTarget=JSON.parse(vm.runInContext('JSON.stringify(OfficeScene.targets.daniel)',app.ctx))
-walking.office.player={x:danielTarget.x+80,y:danielTarget.y}
-press('w')
-assert.match(prompt.textContent,/E · Daniel/)
-press('e')
-assert.equal(walking.office.selected,'daniel')
-assert.equal(walking.office.tab,'team')
-assert.equal(renders,1)
-assert.equal(walking.min,550)
-walking.page='chat'
-assert.equal(press('d'),false)
-walking.page='hub';walking.office.briefing=true
-assert.equal(press('d'),false)
-
-console.log('Office passed · legacy saves, assignments, scope, clock, fatigue, upgrades, rewards, reload, practice isolation, movement, collisions and interactions.')
+reset()
+let g=start(),c=g.click
+const cast=()=>{c('settings');c('cast')}
+const close=()=>{for(let i=0;i<6&&g.dialog.open;i++)c('dismiss')}
+c('cast');c('roster-person','jules')
+assert(g.app.innerHTML.includes('data-portray="jules"'))
+const note='Dry humor. Ask who is missing. <strong>Do not trust markup.</strong>'
+g.input({portray:'jules'},note)
+c('roster-mode','adversarial')
+assert(g.app.innerHTML.includes('&lt;strong&gt;'))
+c('cast-exit')
+g=start();c=g.click
+c('start');c('incident-pay');c('nav','hub');c('go','trace');c('trace-open','ledger');c('trace-open','funnel');close();c('trace-open','model');close()
+assert.equal(state().castNotes.jules,note)
+assert(require('node:vm').runInContext('Company',g.ctx).context(state(),'jules').includes('Dry humor.'))
+assert(!require('node:vm').runInContext('Company',g.ctx).context(state(),'alex').includes('Dry humor.'))
+c('nav','office')
+const office=()=>state().company
+assert.equal(office().events.find(q=>q.k==='jules').id,'names')
+assert.match(g.app.innerHTML,/Pull the public list/)
+c('office-jules')
+assert.match(g.dialog.innerHTML,/they\/them/)
+g.input({},'What about privacy?','oc-question')
+c('office-ask','jules')
+assert.match(office().jules.at(-1).a,/privat/i)
+close();c('nav','office')
+const at=state().min
+c('office-help','jules');close()
+assert.equal(state().min,at+20)
+assert.match(office().events.find(v=>v.k==='jules').result,/order code/)
+c('office-help','jules');assert.equal(state().min,at+20)
+const after=require('node:vm').runInContext('Company',g.ctx).effects(state())
+cast();for(let j=0;j<12;j++)c('roster-count','less')
+c('cast-exit')
+assert.equal(require('node:vm').runInContext('Company',g.ctx).effects(state()).wait,after.wait)
+g=start();c=g.click;c('start')
+assert.equal(office().events.find(q=>q.k==='jules').answer,at)
+assert.equal(state().roster.jules,'quiet')
+reset()
+g=start();c=g.click;c('start');c('incident-pay');close();cast()
+for(let j=0;j<12;j++)c('roster-count','less')
+c('cast-exit')
+assert.equal(office().events.length,1)
+assert(require('node:vm').runInContext('Company',g.ctx).missing(state()).some(s=>s.includes('Office')))
+reset()
+play({fresh:true,field:true,fixed:true})
+const r=play({field:true,fixed:true})
+assert(r.r.panel)
+r.c('career-panel');r.c('career-interview','0-'+((4-r.r.panel.seed)%3))
+assert.equal(state().careerResult.panel.step,1)
+assert.equal(state().careerResult.panel.feedback.length,1)
+const before=state().career.rival
+r.c('dismiss');r.c('plan-replay')
+assert.match(r.g.dialog.innerHTML,/Leaving midway/)
+r.c('confirmRestart')
+assert.equal(state().career.rival,before+4)
+assert.equal(state().career.office.streak,1)
+assert.equal(state().career.history.at(-1).title,'Withdrew from the interview')
+reset()
+const late=play({fresh:true,ally:'daniel',order:['pay','care','triage'],field:true,fixed:true})
+assert.equal(late.g.ctx.Plan.sceneAPI.impact(state()).bugs,0)
+assert(!late.r.met,'eliminating a blocker does not change a signed deadline')
+reset()
+const ally=play({fresh:true,ally:'camila',pick:'delegate',fixed:true})
+assert(ally.r.met)
+assert.match(state().career.office.last.alex,/shared credit/)
+assert.equal(state().career.office.bond,0)
+console.log('Office passed · cast notes and recall, active decisions, quiet hours, team credit, contract timing and interview forfeit')

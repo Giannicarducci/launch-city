@@ -167,3 +167,16 @@
 .sp-person:hover,.sp-shift:hover{border-color:#c8eceb}
 .game.sc-plan.ph-play .pane:has(.sp-board){align-self:center;max-height:100%}
 @media(max-width:1000px){.sp-person{flex-direction:column;gap:2px}.sp-rota>div{gap:4px}.sp-shift{line-height:1.1}}
+
+/* The player can see the capacity and ordering trade-offs before noon. */
+.sp-board .sp-work small{font:13px/1.3 'IBM Plex Sans',sans-serif;color:#cee1ef}
+.sp-forecast{font-size:14px;line-height:1.4;margin:12px 0;color:#d9e8f4}
+.sp-forecast b,.sp-forecast summary{color:var(--mint)}
+.sp-forecast>p{margin-top:5px;color:var(--gold)}
+.sp-forecast details{margin-top:5px}
+.sp-forecast details p{margin-top:6px;color:var(--muted)}
+.sp-forecast summary{cursor:pointer;font-weight:700}
+@media(max-height:900px){.sp-board .sp-lane{position:static}}
+.sp-conditions{border-left:2px solid var(--mint);background:#102d40;padding:8px 12px;margin-bottom:10px;line-height:1.4;border-radius:0 9px 9px 0;overflow-wrap:anywhere}
+.sp-conditions strong{display:block;color:var(--mint);font-weight:700}
+.sp-conditions small{display:block;margin-top:4px;color:#ffdf9e;font-size:13px}

@@ -94,3 +94,36 @@ assert.equal(p.focus,'mine');assert.equal(p.metric,'mine')
 act('submit');assert.equal(s.phase,'defense')
 console.log('Sprint board passed · both branches, drag, reorder, capacity, real evidence, memo, imported issues, independent proposals and scoring')
 
+
+// Player-defined projects and targets use the same rules in independent play.
+for(const [details,target,paid,points] of [
+ ['Do nothing and enjoy lunch.','Increase paid orders to 75% by Friday.',1200,1],
+ ['Ignore payments entirely and buy everyone ice cream.','Increase paid orders to 75% by Friday.',1200,1],
+ ['Repair checkout on older phones and test paid orders against event logs.','Reduce paid orders by 80% this week.',1480,1],
+ ['Repair checkout on older phones and test paid orders against event logs.','Increase paid orders to 75% by Friday.',1480,3]
+]){
+  start(0,true)
+  input('statement','Mobile checkout fails on older devices.')
+  act('custom')
+  for(const [k,v] of Object.entries({title:'Repair checkout',details,owner:'daniel',days:5,tradeoff:'Forgo interviews',effect:'pay'}))input(k,String(v),'job')
+  Plan.act('plan-savejob','',s)
+  act('item','pilot');act('item','care')
+  input('target',target)
+  check('stop','mine');input('limit','Pause if duplicate charges appear.')
+  check('owner','daniel');check('date','daily')
+  act('submit')
+  assert.equal(s.phase,'defense')
+  assert.equal(Plan.sceneAPI.impact(s).paid,paid,details)
+  for(const [stage,message] of [
+    ['handoff','Withdraw the two-week date and confirm a Friday pilot.'],
+    ['reply','We lost $1,200 in platform fees.'],
+    ['friday',paid===1200?'Offer assisted checkout and fix the payment form.':'Pause the rollout and have Camila review all six charges.']
+  ]){
+    if(stage==='friday')Plan.act('plan-finish','',s)
+    input(stage,message,'reply')
+    Plan.act('plan-speak',stage,s)
+  }
+  assert.equal(s.phase,'done')
+  assert.equal(Plan.report(s).scores[5].n,points)
+}
+console.log('Independent custom sprint checks passed · real board events through final review')
