@@ -1,0 +1,126 @@
+/* Run with node tests/desk.cjs. No dependencies or model downloads. */
+'use strict';
+const vm = require('node:vm'), fs = require('node:fs'), assert = require('node:assert/strict');
+const path = require('node:path');
+const make = variant => {
+  const listeners = {}, output = {}, s = {variant, player:'PM',min:550,page:'desk',tool:'',ev:{},read:{},met:{},notes:'',log:[],phase:'play',vip:'open'};
+  const G={
+    esc:v=>String(v??'').replace(/[&<>"']/g,'_'),icon:()=>'',face:()=>'',save(){},record:(title,detail)=>s.log.push({title,detail}),
+    spend(m,t,d){if (s.min+m>720)return false;s.min+=m;G.record(t,d);return true;},
+    gain(k,title,body,source){s.ev[k] ||= {title,body,source};},toast:t=>s.toast=t,go:p=>s.page=p,time:n=>'T'+n,
+    relate(){},bond:()=>({score:0,label:'New',history:[]})
+  };
+  const AI={run(_,args,done){s.prompt=args;done(null);return false;},ready:()=>false,label:()=>'Guided mode'};
+  const box={G,AI,document:{addEventListener(k,f){(listeners[k] ||= []).push(f);},getElementById:id=>id==='ds-output'?output:null}};
+  box.window=box;vm.createContext(box);
+  for(const f of ['chat','desk'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../dist/'+f+'.js'),'utf8'),box);
+  const view=()=>box.Desk.view(s);
+  const act=(a,id='')=>{box.Desk.act('desk-'+a,id,s);return view();};
+  const input=(k,key,value)=>listeners.input.forEach(f=>f({target:{dataset:{[k]:key},value}}));
+  return {s,act,input,view,output,desk:box.Desk};
+};
+for(const v of [0,1]){
+  const {s,act,input,view,output}=make(v);
+  assert.match(view(),/Workbook/);
+  for (const tool of ['docs','analytics','sheet','support','backlog','test'])assert.ok(act('tool',tool).length>100);
+  act('tool','sheet');
+  assert.ok(!s.sheetSummary);
+  act('tool','analytics');
+  act('review','funnel');
+  act('review','ledger');
+  assert.equal(s.min,575);
+  assert.match(act('seg','1'),/37.5%/);
+  assert.match(act('seg','2'),/75%/);
+  act('seg','0');
+  act('open-sheet');
+  assert.equal(s.desk.sheet.label,'All mobile');
+  assert.equal(s.desk.sheet.columns[1].orders,v?'1500':'1200');
+  act('memo-link');
+  assert.ok(s.ev.model);
+  assert.match(act('tool','sheet'),v?/\$0\.00/:/−\$1,200\.00/);
+  input('dsCell','1-refunds','9999');
+  assert.match(output.innerHTML,/cannot exceed/);
+  act('pin-sheet');assert.ok(!s.sheetSummary);
+  input('dsCell','1-refunds','1');
+  assert.match(output.innerHTML,v?/\$3,746\.00/:/\$2,996\.00/);
+  act('pin-sheet');
+  assert.ok(s.notes.includes(s.sheetSummary));
+  assert.match(act('email-sheet'),/Send email/);assert.ok(s.desk.composing);
+  input('dsMail','subject','Reconcile <x>');input('dsMail','body','Can you confirm how the fee target works?');
+  const desc=act('save-draft');
+  assert.ok(desc.includes('Reconcile _x_')&&!desc.includes('<x>'));
+  const ref=Object.keys(s.desk.drafts)[0];
+  act('resume',ref);
+  let before=s.min;
+  const rendered=act('send');
+  assert.equal(s.min,before+5);
+  assert.equal(s.desk.mail.length,1);
+  assert.equal(s.desk.mail[0].entries.length,2);
+  assert.ok(rendered.includes('Reconcile _x_')&&!rendered.includes('<x>'));
+  assert.equal(s.prompt.input.medium,'email');
+  assert.equal(s.prompt.input.subject,'Reconcile <x>');
+  assert.equal(s.chat.threads.marcus.at(-1).text,s.desk.mail[0].entries[1].text);
+  act('reply','thread0');
+  input('dsMail','body','What about this quarter?');
+  act('send');
+  assert.equal(s.desk.mail.length,1);assert.equal(s.desk.mail[0].entries.length,4);
+  act('tool','backlog');act('review','bugs');act('new-issue');
+  input('dsIssue','title','Investigate <device>');input('dsIssue','criteria','A buyer on older devices gets a valid ticket and pays exactly once.');
+  input('dsIssue','days','-1');act('save-issue');assert.equal(s.issues.length,0);
+  input('dsIssue','days','5');input('dsIssue','priority','High');input('dsIssue','stage','Ready');input('dsIssue','owner','camila');
+  const board=act('save-issue');
+  assert.ok(board.includes('5 / 10')&&!board.includes('<device>'));
+  assert.equal(s.issues[0].days,5);assert.equal(s.issues[0].owner,'camila');assert.equal(s.issues[0].priority,'High');
+  act('move','AG-501-Deferred');assert.equal(s.issues[0].stage,'Deferred');
+  act('edit-issue','AG-501');input('dsIssue','title','Verify refunds');act('save-issue');assert.equal(s.issues.length,1);assert.equal(s.issues[0].title,'Verify refunds');
+  const share=act('email-issue','AG-501');
+  assert.match(share,/Verify refunds/);assert.equal(s.desk.drafts[s.desk.composing].to,'camila');
+  act('tool','test');act('review','test');act('flow','pay');act('flow','wallet');act('flow','ask');act('flow','refund');assert.ok(s.ev.test);
+  act('tool','support');act('review','tickets');assert.ok(s.ev.tickets);
+  s.min=719;act('tool','docs');act('compose');input('dsMail','to','daniel');input('dsMail','subject','Update');input('dsMail','body','Can I get the status?');act('send');
+  assert.equal(s.desk.mail.length,1);assert.equal(s.desk.drafts.new.subject,'Update');
+  console.log('Workspace and mail integration passed • case '+v);
+}
+for (const v of [0,1]){
+  const {s,act,input,view,desk}=make(v);
+  view();
+  assert.equal(desk.assistant(s),null);
+  act('tool','support');
+  assert.equal(desk.assistant(s),null);
+  act('tool','analytics');
+  assert.equal(desk.assistant(s),null);
+  act('review','funnel');act('seg','1');
+  assert.match(desk.assistant(s).body,/600 then 300/);
+  assert.doesNotMatch(desk.assistant(s).body,/Settled orders/);
+  act('review','ledger');
+  assert.match(desk.assistant(s).body,v?/tickets: 600 then 600/:/tickets: 600 then 300/);
+  act('tool','support');act('review','tickets');act('case','2');
+  assert.match(desk.assistant(s).body,/guest/);
+  assert.doesNotMatch(desk.assistant(s).body,/charge|Remy/);
+  act('tool','docs');act('letter','model');
+  assert.match(desk.assistant(s).body,/\$120,000/);
+  act('reply','model');input('dsMail','body','My original draft.');
+  assert.match(desk.assistant(s).body,/original draft/);
+  const before=s.min,nLog=s.log.length;
+  assert.equal(desk.paste(s,'email','A new <draft>','Updated analysis'),true);
+  assert.equal(s.desk.drafts.model.body,'My original draft.');
+  assert.equal(s.desk.drafts[s.desk.composing].to,'marcus');
+  assert.equal(s.desk.mail.length,0);
+  assert.match(view(),/A new _draft_/);
+  assert.equal(desk.paste(s,'issue','Only one ticket per buyer.','Check retries'),true);
+  assert.match(view(),/Only one ticket/);
+  assert.equal(s.issues,undefined);
+  assert.equal(s.desk.issueDraft.owner,'');
+  assert.equal(desk.paste(s,'issue','Another suggestion','ABC'),false);
+  assert.match(desk.assistant(s).body,/one ticket/);
+  assert.equal(s.min,before);assert.equal(s.log.length,nLog);
+  assert.ok(!s.ev.bugs);
+  assert.match(act('save-issue-draft'),/Resume issue/);
+  act('new-issue');input('dsIssue','days','3');input('dsIssue','owner','daniel');
+  assert.match(act('save-issue'),/Check retries/);
+  assert.equal(s.issues.length,1);
+  assert.ok(!s.ev.bugs);
+  s.page='chat';assert.equal(desk.assistant(s),null);
+  s.phase='defense';assert.equal(desk.paste(s,'email','Hello','Hello'),false);
+  console.log('Assistant context and safe draft insertion passed • case '+v);
+}
