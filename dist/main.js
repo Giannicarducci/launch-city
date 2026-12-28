@@ -2,16 +2,58 @@
 'use strict'
 const root=document.getElementById('app'),dialog=document.getElementById('dialog');
 const KEY='launchcity.local.l1.ai2',OPTIONS=KEY+'.options'
-let tourReturn='menu',castReturn='menu',s,parked=null,originalWeek=null,options={reduce:false},screen='menu',dialogKey='',timer,failed=false,sessionToast=[],onTurn=false;
+let tourReturn='menu',castReturn='menu',s,parked=null,originalWeek=null,options={reduce:false},screen='menu',dialogKey='',timer,failed=false,sessionToast=[],onTurn=false,deviceStore,deviceConflict=false,saveNotice='';
 function fresh(variant=0){return {version:2,variant,player:(Saves.hosted()||globalThis.location?.pathname?.startsWith('/launchcity'))?'Sam':'Gianni',min:550,phase:'play',page:'hub',vip:'open',tool:'',contact:'',met:{},read:{sofia:true,val:true},ev:{},log:[],notes:'',meetings:{},events:[],spot:'club',started:false,intro:0}}
 function read(){
- try{let obj=JSON.parse(localStorage.getItem(KEY));options=JSON.parse(localStorage.getItem(OPTIONS))||options;if(obj?.version===2&&obj.ev&&obj.log&&obj.read)return obj}catch{failed=true}
+ try{const prefs=JSON.parse(localStorage.getItem(OPTIONS));if(prefs&&typeof prefs==='object'&&!Array.isArray(prefs))options={...options,...prefs}}catch{}
+ deviceStore=DeviceSave.open({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},
+  {key:KEY,lock:navigator.locks?.request?job=>navigator.locks.request(KEY,{mode:'exclusive'},job):undefined})
+ failed=deviceStore.status==='unavailable'
+ if(deviceStore.status==='recovered')saveNotice='Your last good device backup was recovered. The damaged data is preserved separately.'
+ if(deviceStore.state)return {...fresh(deviceStore.state.variant??0),...deviceStore.state}
  return fresh(Math.random()<0.5?0:1)
 }
 s=read()
 Flow.audioSettings(options)
 Mic.bind(()=>({s,screen,dialog:dialog.open?dialogKey:'',voice:options.voice!==false}))
+function deviceProblem(){
+ if(parked||originalWeek||Saves.linked())return ''
+ if(deviceConflict)return 'device-conflict'
+ if(deviceStore.status==='invalid')return 'device-recovery'
+ try{if(deviceStore.changed()){deviceConflict=true;return 'device-conflict'}}catch{}
+ return ''
+}
+function writable(){const problem=deviceProblem();if(!problem)return true;Agents.stop(s);if(!AI.busy)modal(problem);return false}
+function saveDevice(value){
+ const store=deviceStore
+ const report=result=>{
+  if(store!==deviceStore)return false
+  if(result.status==='conflict'){
+   deviceConflict=true;Agents.stop(s)
+   if(!parked&&!originalWeek&&!Saves.linked()&&!AI.busy)modal('device-conflict')
+   return false
+  }
+  if(result.status==='invalid')return false
+  if(result.status!=='ready'){
+   if(!failed)toast('Device saving could not finish. Keep this tab open and download a backup in Account & saves.')
+   failed=true;return false
+  }
+  failed=false;return true
+ }
+ const result=store.write(value)
+ return result?.then?result.then(report):report(result)
+}
 function save(){try{if(!parked&&!originalWeek&&(s.started||s.studio||s.roster)){Saves.changed(s)}localStorage.setItem(OPTIONS,JSON.stringify(options))}catch{if(!failed)toast('Saving is unavailable. Keep this tab open.');failed=true}}
+function downloadDevice(raw,name='Launch-City-device-backup.json'){
+ const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a')
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function deviceControls(){
+ const problem=deviceProblem()
+ if(problem==='device-recovery')return '<p class="muted">Your original device data is preserved. It could not be opened safely. You can use a separate Google career below.</p>'+bt('device-original','','Download original device data','btn ghost')+bt('device-new','','Start a new device career','btn ghost')
+ if(problem==='device-conflict')return '<p class="muted">Another tab has a newer device career. This tab will not overwrite it. Google careers remain separate.</p>'+bt('device-download','','Download this tab','btn ghost')+bt('device-latest','','Load latest device career','btn ghost')
+ return '<p class="muted">'+esc(saveNotice||'A last-good device backup is kept locally. Device backups include your notes and private drafts; review before sharing.')+'</p>'+bt('device-download','','Download device backup','btn ghost')
+}
 function toast(msg){
  if(onTurn){sessionToast.push(msg);return}
  if(dialog.open){
@@ -99,7 +141,13 @@ function modal(k,id=''){
  dialogKey=k;let t='',b=''
  const item=(title,body)=>'<div><h3>'+title+'</h3><p class="muted" style="margin-top:5px">'+body+'</p></div>'
  dialog.className=k==='work'?'workDialog':k==='team'?'teamDialog':''
- if(k==='cp-map'){t='Career map';b=Campaign.map(s)}
+ if(k==='device-conflict'){
+  t='A newer device career is saved in another tab'
+  b='<p>This tab has stopped saving so it cannot overwrite your newer progress. Download this tab’s work to keep a copy, then load the latest device career. Your separate Google career remains available through Account & saves.</p><div class="row wrap">'+bt('device-download','','Download this tab','btn alt')+bt('device-latest','','Load latest device career')+bt('saves','','Open Account & saves','btn ghost')+'</div>'
+ }else if(k==='device-recovery'){
+  t='Your device career needs recovery'
+  b='<p>The saved data could not be opened safely, and no valid backup was found. It has been kept intact. You can download the original data or start a new career. Your Google career is separate.</p><div class="row wrap">'+bt('device-original','','Download original data','btn alt')+bt('device-new','','Start a new device career')+bt('saves','','Open Account & saves','btn ghost')+bt('cp-map','','Practice without changing this save','btn ghost')+'</div>'
+ }else if(k==='cp-map'){t='Career map';b=Campaign.map(s)}
  else if(k==='cp-promote'){t='Your new role';b=Campaign.accept(s)}
  else if(k==='cp-help'){t='Rae Morgan · PM coach';b=Campaign.coach(s)}
  else if(k==='cp-reset'){t='Start over?';b=item('Keep your work sample','Starting a new career replaces the active save. Download the portfolio first to keep a copy.')+bt('cp-export','all','Save portfolio','btn alt')+bt('cp-reset','','Start fresh')+bt('dismiss','','Keep this career','btn ghost')}
@@ -166,6 +214,7 @@ function modal(k,id=''){
 }
 function render(reset=false){
  const scroll=root.querySelector('.pane')?.scrollTop||0,chatScroll=root.querySelector('.cc-scroll')?.scrollTop||0
+ const active=document.activeElement,focused=active&&root.contains?.(active)?{id:active.id,tag:active.tagName,action:active.dataset?.a,item:active.dataset?.id||'',label:active.getAttribute?.('aria-label'),data:Object.entries(active.dataset||{}),start:active.selectionStart,end:active.selectionEnd,direction:active.selectionDirection,scroll:active.scrollTop}:null
  document.body.classList.toggle('still',!!options.reduce)
  if(screen==='game'){
   if(!s.story&&!s.campaign){Room.sync(s);Director.handleAlerts(s);Culture.sync(s);Company.tick(s)}
@@ -174,11 +223,19 @@ function render(reset=false){
   }
  }
  root.innerHTML=screen==='menu'?menu():screen==='tour'?Tour.view(s):screen==='cast'?Roster.view(s):game()
+ if(focused){
+  const candidates=root.querySelectorAll?.('button[data-a],input,textarea,select,a,summary')||[]
+  const next=Array.from(candidates).find(el=>!el.disabled&&(focused.id?el.id===focused.id:focused.action?el.dataset.a===focused.action&&(el.dataset.id||'')===focused.item:focused.data.length?el.tagName===focused.tag&&focused.data.every(([k,v])=>el.dataset?.[k]===v):focused.label&&el.getAttribute('aria-label')===focused.label))
+  if(next){next.focus({preventScroll:true});if(typeof focused.start==='number'&&next.setSelectionRange){try{next.setSelectionRange(focused.start,focused.end,focused.direction);next.scrollTop=focused.scroll}catch{}}}
+  else{const target=root.querySelector('h1')||root.querySelector('main h2')||root.querySelector('main');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}}
+ }
  Mic.sync()
  if(!s.story&&!s.campaign)Flow.sync(s,screen,options)
  Floor.sync(s,screen,options)
  if(!reset){let el=root.querySelector('.pane');if(el)el.scrollTop=scroll;el=root.querySelector('.cc-scroll');if(el)el.scrollTop=chatScroll}
  save()
+ const problem=deviceProblem()
+ if(problem){Agents.stop(s);if(!dialog.open&&!AI.busy)modal(problem);return}
  if(s.campaign){
    if(screen==='game'&&!s.campaign.done&&!dialog.open){
      const shift=s,run=s.campaign,live=()=>s===shift&&run===s.campaign&&!run.done&&screen==='game'
@@ -211,7 +268,7 @@ function render(reset=false){
 // A phone conversation or a dialog never opens another modal on dismissal.
 let lastPrompt=null
 function nextNotice(){
- if(s.campaign||s.story||dialog.open||AI.busy||screen!=='game'||s.phase!=='play'||Mic.active())return
+ if(deviceProblem()||s.campaign||s.story||dialog.open||AI.busy||screen!=='game'||s.phase!=='play'||Mic.active())return
  if(['trace','chat','call','log'].includes(s.page))return
  if(lastPrompt?.state===s&&lastPrompt.minute===s.min)return
  Director.nextAlert(s)
@@ -231,6 +288,21 @@ function launch(){
  if(failed)toast('Local saving unavailable. Keep this tab open.')
 }
 function action(a,id){
+ if(a==='dismiss'&&dialogKey.startsWith('device-')){dialog.close();return false}
+ if(a==='device-download'||a==='device-original'){
+  if(parked||originalWeek||Saves.linked())return false
+  downloadDevice(a==='device-original'?deviceStore.original:JSON.stringify(s,null,2),a==='device-original'?'Launch-City-original-device-save.json':undefined)
+  if(deviceProblem())modal(deviceProblem());return false
+ }
+ if(a==='device-latest'){
+  if(parked||originalWeek||Saves.linked())return false
+  Agents.stop(s);Flow.hush();deviceConflict=false;s=read();Debrief.reset();screen='menu';dialog.close();return
+ }
+ if(a==='device-new'){
+  if(parked||originalWeek||Saves.linked())return false
+  if(!deviceStore.replaceDamaged()){modal(deviceStore.status==='conflict'?'device-conflict':'device-recovery');return false}
+  Agents.stop(s);Flow.hush();s=fresh(Math.random()<0.5?0:1);saveNotice='Your original device data is preserved separately.';screen='menu';dialog.close();saveDevice(s);return
+ }
  if(a==='studio'||a.startsWith('studio-'))return false // Ignore controls from a stale tab.
  if(a==='voice'||a==='effects'){
    options[a]=options[a]===false
@@ -409,6 +481,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',e=>{
  let b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
  let {a,id=''}=b.dataset
+ const separate=['saves','cp-map','cp-practice','quick-info','quick-start'].includes(a)||a.startsWith('save-')||a.startsWith('device-')
+ if(!separate&&!(a==='dismiss'&&dialogKey.startsWith('device-'))&&!writable())return
  if(!a.startsWith('agents-'))Agents.stop(s)
  if(a.startsWith('mic-')){Mic.act(a,b);return}
  if(AI.busy){
@@ -437,6 +511,15 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&screen==='menu'){e.preventDefault();if(!s.started)s.mix=true;launch();render(true)}
  else if(!s.story&&!s.campaign&&screen==='game'&&s.phase==='play'&&/^[1-8]$/.test(e.key)){action('nav',nav[Number(e.key)-1][0]);render(true)}
 })
-Saves.bind({key:KEY,read:()=>s,active:()=>!parked&&!originalWeek,show:()=>modal('saves'),refresh:()=>{if(dialog.open&&dialogKey==='saves')modal('saves')},load:v=>{if(parked||originalWeek)return;Flow.hush();s=v;screen='menu';dialog.close();render(true)}})
+// Block stale-tab edits before feature listeners can mutate any campaign state.
+for(const type of ['input','change','drop','keydown'])document.addEventListener(type,e=>{
+ if(e.target.closest?.('[data-a^="device-"]'))return
+ if(dialog.open&&(dialogKey.startsWith('device-')||['saves','cp-map','quick-info'].includes(dialogKey))&&dialog.contains?.(e.target))return
+ if(!deviceProblem())return
+ e.preventDefault();e.stopImmediatePropagation();writable()
+},{capture:true})
+window.addEventListener('storage',e=>{if(e.key===KEY&&deviceProblem()&&!AI.busy){Agents.stop(s);modal(deviceProblem())}})
+Saves.bind({key:KEY,read:()=>s,active:()=>!parked&&!originalWeek,saveDevice,deviceView:deviceControls,show:()=>modal('saves'),refresh:()=>{if(dialog.open&&dialogKey==='saves')modal('saves')},load:v=>{if(parked||originalWeek)return;Flow.hush();s=v;screen='menu';dialog.close();render(true)}})
 render()
+if(saveNotice)toast(saveNotice)
 })()

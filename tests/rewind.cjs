@@ -58,6 +58,8 @@ function submit(start,move){
 const moves=['pause','local','all'].flatMap(release=>['door','engineer','support'].map(crew=>({release,crew})))
 moves.push({typed:true,text:'Pause the rollout and have support check the double charges.'})
 moves.push({typed:true,text:'Please open an assisted line for older phones.'})
+moves.push({typed:true,text:'Keep the successful rollback live, monitor orders, and have Camila verify receipts.'})
+moves.push({typed:true,text:'We must not stop checkout. Keep the working checkout live and monitor receipts.'})
 let total=0
 for(const [variant,eff] of [[0,'pay'],[1,'count'],[0,'rollback'],[0,'pilot'],[1,'pilot']]){
   for(const trust of [-3,0,3]){

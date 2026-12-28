@@ -34,7 +34,8 @@ def build_html(out):
     html = (DIST / 'index.html').read_text(encoding='utf-8')
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', css, html)
     html = re.sub(r'<script src="([^"]+)"></script>', script, html)
-    licenses = '\n'.join(p.read_text(encoding='utf-8') for p in sorted((DIST / 'assets').glob('*LICENSE*')))
+    notices = [ROOT / 'LICENSE', *sorted((DIST / 'assets').glob('*LICENSE*'))]
+    licenses = '\n'.join(p.read_text(encoding='utf-8') for p in notices)
     html = html.replace('</head>', '<!-- ' + licenses.replace('--', '- -') + ' -->\n</head>')
     for key in ('assets/', '<script src=', '<link rel="stylesheet"', '/workspace/', '/mnt/data/', 'api_key='):
         if key in html:
@@ -79,13 +80,17 @@ def build_archives(out):
             raise ValueError(f'Incomplete release, missing {name}')
     checks = ROOT / 'release.sha256'
     checks.write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(ROOT).as_posix()+'\n' for p in sorted(public+config[:2])))
-    config.extend([checks, ROOT / 'Publish Launch City.command'])
-    docs = [ROOT / name for name in ('README.md', 'FUTURE-LEVELS.md', 'build.py', 'logic-check.cjs',
+    config.extend([checks, ROOT / 'Publish Launch City.command', ROOT / 'LICENSE'])
+    docs = [ROOT / name for name in ('README.md', 'CONTRIBUTING.md', 'FUTURE-LEVELS.md', 'office-art-direction.md', 'build.py', 'logic-check.cjs',
                                      'Level-1-Logic.md', 'Level-1-Retest.md', 'Launch-City-Career-Testing.md')]
+    docs.extend((ROOT / 'docs').rglob('*.md'))
+    repository = [ROOT / '.gitignore', *(ROOT / '.github').rglob('*.md'),
+                  *(ROOT / '.github' / 'workflows').glob('*.yml'), *(ROOT / '.github' / 'workflows').glob('*.yaml')]
     provider = [ROOT / 'hosting' / name for name in ('provider.mjs', 'package.json', 'package-lock.json')]
     if (ROOT / "hosting/check-rules.mjs").is_file():
         provider.append(ROOT / "hosting/check-rules.mjs")
-    private = docs + provider + list((ROOT / 'archived/studio').glob('*')) + list((ROOT / 'tests').glob('*.cjs'))
+    archived = [p for p in (ROOT / 'archived').rglob('*') if p.is_file()]
+    private = docs + repository + provider + archived + list((ROOT / 'tests').glob('*.cjs'))
     archive(out / 'Launch-City-Career-Source.zip', public + config + private, 'Launch-City/')
     archive(out / 'Launch-City-Firebase.zip', public + config)
 

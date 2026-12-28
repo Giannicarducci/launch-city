@@ -31,7 +31,7 @@ function fresh(){
  assert(g.app.innerHTML.includes('Leading a strong pitch earns +1 reputation.'))
  c('office-help','joel')
  assert.equal(s.min,640)
- s.ev.ledger=true
+ g.ctx.G.gain('ledger','Payment reconciliation','Settled orders checked against app events.','Finance')
  c('office-help','joel')
  assert.equal(s.min,655)
  assert.equal(x.peerRapport.joel,1)

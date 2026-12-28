@@ -66,7 +66,7 @@ function ownPlan(fake=false){
   say('reply','Fees are down $1,200 this week.')
   assert.equal(current.plan.reply,'loss')
   assert.match(act('finish'),/1,460/)
-  assert.match(say('friday','Monitor the previous checkout and verify receipts.'),/6 \/ 6 skills met/)
+  assert.match(say('friday','Keep the successful rollback live, monitor orders, and have Camila verify receipts.'),/6 \/ 6 skills met/)
   assert.equal(score(),'333333')
   assert.doesNotMatch(P.view(current),/<img>|<test>/)
   assert.deepEqual(fees,{vanessa:1,daniel:1,sofia:1,val:1})

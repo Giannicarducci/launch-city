@@ -15,12 +15,13 @@ const programs=(()=>{
  assert(n>=14)
  return scripts
 })()
-function start(firstDraw=0.19){
+function start(firstDraw=0.19,options={}){
+ if(firstDraw&&typeof firstDraw==='object'){options=firstDraw;firstDraw=options.firstDraw??0.19}
  const listeners={}
  function el(){return {open:false,innerHTML:'',classList:{toggle(){},add(){},remove(){}},addEventListener(){},showModal(){this.open=true},close(){this.open=false},querySelector(){return null},setAttribute(){},prepend(){},append(){},appendChild(){},click(){},remove(){}}}
  const target={value:'issue'},ds={app:el(),dialog:el(),toast:el(),waiting:el(),'wa-target':target,'wa-length':el(),'wa-flags':el(),'wa-count':el()}
- const document={getElementById(k){return ds[k]||null},body:el(),querySelector(){return null},querySelectorAll(){return []},addEventListener(k,f){(listeners[k]??=[]).push(f)},createElement:el}
- const ctx={document,console,localStorage,URL,Blob,AbortController,TextEncoder,setTimeout(){},clearTimeout(){},clearInterval(){},setInterval(){},requestAnimationFrame(){},addEventListener(){},navigator:{}}
+ const document={getElementById(k){return ds[k]||null},body:el(),querySelector(){return null},querySelectorAll(){return []},addEventListener(k,f,opts){(listeners[k]??=[]).push({f,capture:opts===true||!!opts?.capture})},createElement:el}
+ const ctx={document,console,localStorage,URL,Blob,AbortController,TextEncoder,setTimeout(){},clearTimeout(){},clearInterval(){},setInterval(){},requestAnimationFrame(){},addEventListener(){},navigator:options.navigator||{}}
  ctx.window=ctx
  vm.createContext(ctx)
  const random=vm.runInContext('Math.random',ctx)
@@ -30,7 +31,11 @@ function start(firstDraw=0.19){
  ctx.nativeRandom=random
  vm.runInContext('Math.random=nativeRandom',ctx)
  delete ctx.firstDraw;delete ctx.nativeRandom
- const emit=(type,target)=>listeners[type].forEach(f=>f({target}))
+ const emit=(type,target)=>{
+  let stopped=false
+  const event={target,preventDefault(){this.defaultPrevented=true},stopImmediatePropagation(){stopped=true}}
+  for(const {f} of [...(listeners[type]||[])].sort((a,b)=>Number(b.capture)-Number(a.capture))){f(event);if(stopped)break}
+ }
  const click=(a,id='')=>emit('click',{closest(){return {dataset:{a,id}}}})
  const input=(dataset,value,id='',type='input')=>emit(type,{dataset,value,id,closest(){return null},matches(){return false}})
  return {ctx,click,input,target,app:ds.app,dialog:ds.dialog}

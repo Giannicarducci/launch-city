@@ -176,9 +176,12 @@ const AI=(()=>{
   try{
    note=''
    if(kind==='list'){
-     const r=await guarded(fetch(ollama+'tags',{signal:c.signal,credentials:'omit',redirect:'error'}),c,5000)
-     if(!r.ok)throw Error('Cannot list models')
-     known=(await r.json()).models.filter(localmodel).map(x=>x.name)
+     const data=await guarded((async()=>{
+       const r=await fetch(ollama+'tags',{signal:c.signal,credentials:'omit',redirect:'error'})
+       if(!r.ok)throw Error('Cannot list models')
+       return r.json()
+     })(),c,5000)
+     known=data.models.filter(localmodel).map(x=>x.name)
      note=known.length?'Choose an installed chat model below.':'Ollama is running. Install a local chat model, then check again.'
      return
    }

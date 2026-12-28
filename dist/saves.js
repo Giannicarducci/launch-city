@@ -27,10 +27,12 @@ function clean(s){
 function decode(raw){
  if(typeof raw!=='string'||raw.length>800000)throw Error('invalid')
  const s=JSON.parse(raw,(k,v)=>{
-  if(k==='__proto__'||k==='prototype'||k==='constructor')throw Error('invalid')
+  // "prototype" is the legitimate product-sense lab state. Constructor and
+  // __proto__ keys are never part of the save format.
+  if(k==='__proto__'||k==='constructor')throw Error('invalid')
   return v
  })
- if(!s||s.version!==2||!s.ev||!s.read||!Array.isArray(s.log)||s.quick||s.retry||s.campaign?.practice||!['play','done','defense','friday'].includes(s.phase))throw Error('invalid')
+ if(!DeviceSave.valid(s))throw Error('invalid')
  if(s.campaign&&(!Number.isInteger(s.campaign.level)||s.campaign.level<2||s.campaign.level>8||!s.world||!s.career||!s.campaign.lab))throw Error('invalid')
  return s
 }
@@ -75,7 +77,7 @@ function bind(hooks,provider){
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&linked&&!conflict)flush()})
 }
 function changed(s){
- if(!linked){localStorage.setItem(ui.key,code(s));return}
+ if(!linked){if(ui.saveDevice)return ui.saveDevice(s);localStorage.setItem(ui.key,code(s));return}
  cache();pending=clean(s)
  if(conflict||writing||pending===last)return
  clearTimeout(timer);timer=setTimeout(flush,1600)
@@ -108,9 +110,10 @@ function play(v,rev,payload){
  ui.load(v);cache();if(pending!==last)flush()
 }
 function view(s){
- if(!api&&globalThis.location?.pathname?.startsWith('/launchcity'))return '<h3>Demo save</h3>'+say('Your career stays in this browser on this device. Use the same browser to continue. Career map practice leaves your save untouched.')
- if(!hosted()&&!api)return '<h3>Saved on this device</h3>'+say('Keep the same browser profile and file location. Google sign-in and private cloud careers are available only on the official hosted game. Practice never changes a career.')
- let html='<h3>'+(linked?'Google career':'Device career')+'</h3>'+say(summary(s))+(issue?say(issue):'')
+ const deviceUI=!linked&&ui.deviceView?ui.deviceView():''
+ if(!api&&globalThis.location?.pathname?.startsWith('/launchcity'))return '<h3>Demo save</h3>'+say('Your career stays in this browser on this device. Use the same browser to continue. Career map practice leaves your save untouched.')+deviceUI
+ if(!hosted()&&!api)return '<h3>Saved on this device</h3>'+say('Keep the same browser profile and file location. Google sign-in and private cloud careers are available only on the official hosted game. Practice never changes a career.')+deviceUI
+ let html='<h3>'+(linked?'Google career':'Device career')+'</h3>'+say(summary(s))+(issue?say(issue):'')+deviceUI
  if(task)return html+say(task)
  if(!api)return html+btn('connect','Try again')
  if(!account)return html+say('Your game saves in this browser. Signing in lets you start or resume a separate Google career. Nothing is uploaded until you choose.')+btn('login','Sign in with Google',true)

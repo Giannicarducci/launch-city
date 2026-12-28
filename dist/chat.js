@@ -907,13 +907,22 @@
            /\b(?:face (?:value|price)|gross ticket sales|ticket value)\s+(?:is|was|are|were)\s+(?:included|part of our revenue|counted)\b/.test(claim))return true;
       }
     }
-    if(k!=='daniel'||(t?.id!=='tech'&&topic?.id!=='tech'))return false;
+    // Both engineering and support reveal the same incident from their own
+    // records. A generated retelling must agree with the evidence we save.
+    const incident=k==='daniel'?'tech':k==='camila'?'customer':'';
+    if(!incident||(t?.id!==incident&&topic?.id!==incident))return false;
     // A proposed future test or workaround can legitimately have a different outcome.
     return value.split(/[.!?]+/).some(sentence=>{
-      if(/\b(if|might|would|could|should|newer|alternative|hypothetical|manual checkout)\b/.test(sentence))return false;
-      const affirmative=sentence.replace(/\b(?:never|didnt|did not|dont|do not|havent|have not) (?:get|got|receive|received|have|had|find|found)\b/g,'missing');
-      const charged=/\b(?:payment|charge|transaction) (?:was |is |has )?(?:successful|approved|completed|went through|succeeded)\b|\b(?:i paid (?:once|successfully)|(?:i|buyer) (?:was|got) charged|(?:got|received|produced|issued|found|have|had) (?:a |one )?(?:valid )?(?:wallet )?ticket|(?:valid )?ticket (?:appeared |showed up |was |is )?in (?:my|the|their) wallet)\b/.test(affirmative);
-      const blocked=/\b(?:no (?:payment|charge|ticket)(?! (?:email|confirmation|event|alert|notification))|failed payment|(?:payment|checkout|transaction|form) (?:fails?|failed|didnt go through|was declined)|(?:fails?|failed|stops?|stopped) before (?:the )?bank|(?:never|didnt) (?:reach|contact) (?:the )?bank|(?:wasnt|not) charged)\b/.test(sentence);
+      if(/\b(if|might|would|should|newer|alternative|hypothetical|manual checkout)\b|\bcould\b(?! not\b)/.test(sentence))return false;
+      const noPayment=/\b(?:no (?:matching |settled |successful )?(?:payment|charge)(?! (?:email|confirmation|event|alert|notification|receipt)\b)(?: or (?:valid |wallet )?ticket)?|(?:wasnt|werent|was not|were not|has not been|had not been|not) charged(?! (?:again|twice|a second time)\b)|(?:never|didnt|did not|couldnt|could not) (?:get |find |receive )?(?:charged(?! (?:again|twice)\b)|(?:a |any |matching )?charge(?! (?:email|confirmation|event|alert|notification|receipt)\b)))\b/g;
+      const noTicket=/\b(?:no (?:valid |wallet |issued )*ticket(?! (?:email|confirmation|event|alert|notification|receipt)\b)|(?:never|didnt|did not|dont|do not|doesnt|does not|havent|have not|couldnt|could not) (?:get|got|receive|received|have|had|find|found) (?:a |any |the |one )?(?:valid |wallet )*ticket(?! (?:email|confirmation|event|alert|notification|receipt)\b))\b/g;
+      const absent=noPayment.test(sentence)||noTicket.test(sentence);
+      // Remove negated observations before looking for affirmative claims,
+      // including “did not receive a ticket in their wallet”.
+      const affirmative=sentence.replace(noPayment,'').replace(noTicket,'');
+      const charged=/\b(?:payment|charge|transaction) (?:was |is |has been )?(?:successful|approved|completed|went through|succeeded)\b|\b(?:(?:i|they|the buyer|the customer) paid(?: once| successfully)?|(?:i|they|buyer|customer) (?:was |were |got |has been )charged|(?:got|received|produced|issued|found|have|had|has) (?:a |one |the )?(?:valid )?(?:wallet )?ticket|(?:valid )?ticket (?:appeared |showed up |was |is )?in (?:my|the|their) wallet)\b/.test(affirmative);
+      const unnegated=sentence.replace(/\b(?:never|didnt|did not|doesnt|does not) (?:fail|stop)(?: before (?:the )?bank)?\b/g,'');
+      const blocked=absent||/\b(?:failed payment|(?:payment|checkout|transaction|form) (?:fails?|failed|didnt go through|did not go through|was declined)|(?:fails?|failed|stops?|stopped) before (?:the )?bank|(?:never|didnt|did not) (?:reach|contact) (?:the )?bank)\b/.test(unnegated);
       return s.variant===1?blocked:charged;
     });
   }

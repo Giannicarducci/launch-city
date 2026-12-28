@@ -132,7 +132,7 @@ If no model is connected or the reply fails validation, the review is labeled Gu
 - Replay Friday is a smaller experiment with the same facts, workload and prior commitments. Use the release and crew controls or type a different instruction. This alternate dispatch uses guided interpretation and shows what it understood. Older finished saves reconstruct Friday from the history where available.
 - Team separates rapport change, trust and a teammate’s response. Open Trust history to inspect individual events. High rapport never substitutes for a skill.
 - Skills contains your evidence, coaching and optional practice notes. Work sample downloads a text file including the review, decision trail, individual reactions, original work and skill ratings. It can contain your words. Review before sharing.
-- A new week replaces the current career run after confirmation. It can preserve a little trust and a comparison with the prior review. The saved outcome also keeps the VIP promise, forecast, pilot and buyer follow-up for future continuity. Level 2 is not playable yet.
+- A new week replaces the current career run after confirmation. It can preserve a little trust and a comparison with the prior review. The saved outcome also keeps the VIP promise, forecast, pilot and buyer follow-up for future continuity. Levels 2–8 are available through career progression or isolated Career map practice.
 
 ## Voice calls
 
@@ -173,9 +173,13 @@ The optional Case Studio is temporarily removed from the game. Its source is kep
 
 The Firebase archive contains prebuilt game files under dist/ and project setup instructions in FIREBASE.md. Guest play works offline. The two official Firebase Hosting domains can offer Google sign-in and private saves after the owner enables the services and deploys the app. Using another browser profile, game origin or file location can create a different device save. Google sign-in does not automatically transfer a local Mac or HTML career to the hosted app.
 
+In **Account & saves**, choose **Download device backup** to keep an export. A damaged device career can recover from its last-good local backup; otherwise the game preserves the original data and offers recovery choices. If another tab has newer progress, download this tab’s work, then choose **Load latest device career**. Keep one active game tab when browser cross-tab locking is unavailable. Device exports include private notes and drafts; review before sharing.
+
 ## Source build
 
 Run python3 build.py out --zip from this folder to create the standalone HTML and the source and Firebase archives. The browser AI runtime, compute module, PDF parser and PDF worker are compressed in dist/index.html. Model weights are not included. Run the non-network checks with Node.js 22 or later using node tests/offline.cjs. To run the integration checks against the standalone HTML, use node tests/offline.cjs /path/to/Launch-City-Career.html. These tests use simulated browser events. The optional live.cjs, social-live.cjs, model.cjs and work-live.cjs require Ollama serving qwen2.5:3b on localhost. Run LAUNCH_CITY_LIVE=1 node tests/full.cjs to also test model setup and reply replacement through the app handlers. These tests may vary with generated output. Use only a local model. The game never requires a cloud inference API key.
+
+GitHub Actions checks the full offline source suite, builds all three artifacts and runs the standalone integration suite. The standalone embeds project and font license notices, and both ZIPs include the project license. The source ZIP also includes contributor instructions, check configuration and the retired feature archives. Archived office and Case Studio code remains separate from the eight-level game.
 
 The tests/voice.cjs and tests/voiceout.cjs checks simulate speech events, synthesis and model responses. A live microphone and a supported browser are needed for a hardware check.
 
