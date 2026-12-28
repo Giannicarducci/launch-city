@@ -110,6 +110,7 @@ app.click('office-collect')
 assert.equal(state().min,610)
 assert.equal(state().office.level,3)
 assert.equal(state().office.credits,800)
+const beforeStudio=copy(state())
 app.click('office-buy','studio')
 assert.equal(state().office.credits,0)
 assert(state().office.upgrades.includes('studio'))
@@ -118,17 +119,18 @@ app.click('office-buy','studio');app.click('office-buy','missing')
 assert.deepEqual(state().office,bought)
 app.click('office-accept','studio');assign(app)
 app.click('office-work')
-assert.equal(state().office.contract.tasks.qa.progress,12)
+assert.equal(state().office.contract.tasks.qa.progress,15)
 app.click('office-work')
 assert.equal(state().office.team.daniel.energy,22)
-const exhausted=copy(state().office)
+assert(Object.values(state().office.contract.tasks).every(task=>task.progress===task.need))
+const readyHandoff=copy(state().office)
 app.click('office-work')
 assert.equal(state().min,630)
-assert.deepEqual(state().office,exhausted)
+assert.deepEqual(state().office,readyHandoff)
 app.click('office-break')
 assert.equal(state().min,635)
 assert.equal(state().office.team.daniel.energy,54)
-app.click('office-work');app.click('office-collect')
+app.click('office-collect')
 assert.deepEqual(state().office.completed,['mirage','handoff','studio'])
 assert.equal(state().office.credits,850)
 assert.equal(state().office.xp,3)
@@ -272,5 +274,86 @@ walking.page='chat'
 assert.equal(press('d'),false)
 walking.page='hub';walking.office.briefing=true
 assert.equal(press('d'),false)
+
+// Installing furniture under the player must leave a walkable, saved position.
+app=launch()
+const furnishing=copy(state());furnishing.office.level=3;furnishing.office.credits=1000;furnishing.office.player={x:490,y:480}
+app=reload(furnishing);app.click('office-buy','studio')
+const furnished=state();app.ctx.edgeOffice=furnished.office
+assert.equal(vm.runInContext('OfficeScene.walkable(edgeOffice,edgeOffice.player)',app.ctx),true)
+assert.notDeepEqual(furnished.office.player,{x:490,y:480})
+assert.equal(furnished.min,furnishing.min)
+assert.equal(furnished.office.credits,200)
+const trapped=copy(furnished);trapped.office.player={x:490,y:480}
+app=reload(trapped);app.ctx.edgeOffice=state().office
+assert.equal(vm.runInContext('OfficeScene.walkable(edgeOffice,edgeOffice.player)',app.ctx),true,'existing trapped saves must recover too')
+
+// Each project must fit its actual minimum number of work blocks before noon.
+for(const [completed,id] of [[['mirage'],'handoff'],[['mirage','handoff'],'studio']]){
+ const lateProject=copy(furnishing);lateProject.min=700;lateProject.office.completed=completed;lateProject.office.contract=null;lateProject.office.player={x:490,y:540}
+ app=reload(lateProject);app.click('office-accept',id)
+ assert.equal(state().office.contract,null,'a thirty-minute project cannot start with twenty minutes left')
+ lateProject.min=690;app=reload(lateProject);app.click('office-accept',id)
+ assert.equal(state().office.contract.id,id)
+}
+
+// Minimum duration includes recovery, including the recharge-lounge upgrade.
+for(const [energy,startMin,lounge,canAccept] of [[10,690,false,false],[40,690,false,false],[10,680,false,true],[40,685,false,true],[20,685,false,false],[20,685,true,true]]){
+ const forecast=copy(furnishing);forecast.office.player={x:490,y:540};forecast.office.completed=['mirage'];forecast.office.contract=null;forecast.office.upgrades=lounge?['lounge']:[];forecast.min=startMin
+ for(const member of Object.values(forecast.office.team))member.energy=energy
+ app=reload(forecast);app.click('office-accept','handoff')
+ assert.equal(!!state().office.contract,canAccept,'forecast must include the breaks needed by a tired crew')
+}
+
+// The last purchasable upgrade must save a real block and crew energy on the
+// project available when it unlocks. Forecast, progress and copy must agree.
+const studioResults=[]
+let legacyStudio
+for(const installed of [false,true]){
+ const finalProject=copy(beforeStudio);finalProject.min=600
+ for(const member of Object.values(finalProject.office.team))member.energy=85
+ app=reload(finalProject)
+ if(installed)app.click('office-buy','studio')
+ assert.match(app.app.innerHTML,new RegExp((installed?20:30)+' min · specialist plan'))
+ assert.match(app.app.innerHTML,/Office work and breaks use your investigation time/)
+ assert.match(app.app.innerHTML,/do not award PM evidence or skill credit/)
+ app.click('office-tab','space')
+ assert.match(app.app.innerHTML,/Each crew member completes 50% more work per block/)
+ app.click('office-tab','projects');app.click('office-accept','studio');assign(app)
+ assert.match(app.app.innerHTML,new RegExp('Specialists do '+(installed?15:10)+' work per block; other roles do '+(installed?9:6)))
+ let blocks=0
+ while(!Object.values(state().office.contract.tasks).every(task=>task.progress===task.need)){
+  app.click('office-work');blocks++
+  assert(blocks<=3,'a full specialist crew must finish the available final project')
+  if(installed&&blocks===1)legacyStudio=copy(state())
+ }
+ studioResults.push({blocks,min:state().min,energy:state().office.team.daniel.energy})
+ assert.deepEqual(state().ev,finalProject.ev,'office work must not award PM evidence')
+ app.click('office-collect')
+ assert.deepEqual(state().office.completed,['mirage','handoff','studio'])
+}
+assert.deepEqual(studioResults,[{blocks:3,min:630,energy:58},{blocks:2,min:620,energy:67}])
+
+// Existing studio ownership and partial work survive the balance update.
+for(const task of Object.values(legacyStudio.office.contract.tasks))task.progress=12
+app=reload(legacyStudio)
+assert.deepEqual(state().office,legacyStudio.office)
+app.click('office-work')
+assert(Object.values(state().office.contract.tasks).every(task=>task.progress===27))
+
+// A tired crew still requires an explicit paid break before unfinished work.
+const fatigue=copy(beforeStudio);fatigue.min=600
+for(const member of Object.values(fatigue.office.team))member.energy=25
+app=reload(fatigue);app.click('office-accept','studio');assign(app);app.click('office-work')
+assert.equal(state().office.team.daniel.energy,16)
+const tired=copy(state())
+app.click('office-work')
+assert.deepEqual(state(),tired,'fatigue must stop progress and clock spending')
+app.click('office-break')
+assert.equal(state().min,615)
+assert.equal(state().office.team.daniel.energy,48)
+app.click('office-work')
+assert.equal(state().office.contract.tasks.qa.progress,20)
+assert.equal(state().office.team.daniel.energy,39)
 
 console.log('Office passed · legacy saves, assignments, scope, clock, fatigue, upgrades, rewards, reload, practice isolation, movement, collisions and interactions.')

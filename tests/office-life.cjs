@@ -11,7 +11,12 @@ function harness(){
  const ctx={console,document,WeakMap,Map,Set,Math,Array,Object,Number,String,JSON,performance:{now:()=>0},requestAnimationFrame(fn){frames.set(++nextFrame,fn);return nextFrame},cancelAnimationFrame(id){frames.delete(id)},AI:{busy:false}}
  ctx.window=ctx
  vm.createContext(ctx)
- for(const filename of ['office-scene.js','office-life.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',filename),'utf8'),ctx,{filename})
+ if(process.argv[2]){
+  const html=fs.readFileSync(process.argv[2],'utf8')
+  const modules=[...html.matchAll(/<script(?: src="[^"]+")?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(code=>code.includes('const OfficeScene=')||code.includes('const OfficeLife='))
+  assert.equal(modules.length,2,'standalone must bundle the office scene and life engine')
+  for(const code of modules)vm.runInContext(code,ctx)
+ }else for(const filename of ['office-scene.js','office-life.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',filename),'utf8'),ctx,{filename})
  const life=vm.runInContext('OfficeLife',ctx)
  const frame=time=>{const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(time))}
  return {ctx,life,frames,frame,document,nodes,listeners}
@@ -38,7 +43,7 @@ function safePath(o,from,to){
  life.create(o)
  const initial=copy(life.snapshot(o))
  assert.deepEqual(Object.keys(initial).sort(),keys.slice().sort())
- const poses=new Set(),moved=new Set(),last=copy(initial)
+ const poses=new Set(),speech=new Set(),moved=new Set(),last=copy(initial)
  for(let tick=0;tick<1800;tick++){
   life.step(o,.1)
   const snapshot=life.snapshot(o)
@@ -46,6 +51,7 @@ function safePath(o,from,to){
    const actor=snapshot[key]
    collisionFree(o,actor)
    poses.add(actor.pose)
+   if(actor.speech){speech.add(actor.speech);assert.equal(actor.pose,'chat','smalltalk belongs only to social interactions');assert(actor.speech.length<80)}
    assert(Number.isFinite(actor.x)&&Number.isFinite(actor.y))
    assert([-1,1].includes(actor.facing),'characters need a valid facing')
    assert(Number.isFinite(actor.frame))
@@ -60,6 +66,7 @@ function safePath(o,from,to){
  assert(poses.has('work'),'coworkers must visibly work at their desks')
  assert(poses.has('coffee'),'coworkers must take a coffee break')
  assert(poses.has('chat'),'coworkers should pause to interact naturally')
+ assert(speech.size>=2,'social exchanges should include alternating brief lines')
  assert.equal(JSON.stringify(career),before)
 }
 
@@ -116,9 +123,14 @@ for(const studio of [false,true]){
  assert(recoveredVisually,'an exhausted teammate should seek the lounge')
  assert.equal(o.team.daniel.energy,10,'ambient coffee must not grant free game energy')
  assert.equal(o.contract.tasks.qa.progress,0)
+ o.player={x:65,y:580}
+ const far=copy(life.snapshot(o))
+ life.signal(o,'select','camila')
+ assert.deepEqual(copy(life.snapshot(o)),far,'inspecting from across the office must not interrupt a routine')
+ const camila=life.target(o,'camila');o.player={x:camila.x+50,y:camila.y+40}
  life.signal(o,'select','camila')
  assert.equal(life.snapshot(o).camila.pose,'chat')
- advance(o,1,{player:{x:700,y:400}})
+ advance(o,1,{player:o.player})
  assert.equal(life.snapshot(o).camila.activity,'Talking with you')
 }
 
@@ -160,4 +172,79 @@ for(const studio of [false,true]){
  h.life.stop();assert.equal(h.frames.size,0)
 }
 
-console.log('Office life passed · autonomous routines, continuous movement, live targets, furniture routes, save isolation and pause/reduced-motion behavior.')
+// A player in the route makes coworkers yield or replan, never snap across
+// furniture. Moving people and a newly installed table retain legal floor feet.
+{
+ const o=fresh();o.player={x:620,y:405}
+ let previous=copy(life.snapshot(o)),yielded=false
+ for(let n=0;n<1500;n++){
+  if(n===500)o.player={x:810,y:470}
+  life.step(o,.1)
+  const all=life.snapshot(o)
+  for(const [key,actor] of Object.entries(all)){
+   collisionFree(o,actor)
+   assert(Math.hypot(actor.x-previous[key].x,actor.y-previous[key].y)<=8,'replanning near people must not teleport an actor')
+   assert(Math.hypot(actor.x-o.player.x,actor.y-o.player.y)>30,'coworkers must not pass through the player')
+   if(actor.activity==='After you')yielded=true
+  }
+  previous=copy(all)
+ }
+ assert(yielded,'a player in the corridor should elicit yielding behavior')
+ const r=life.create(o),actor=r.actors.daniel
+ actor.x=490;actor.y=480;actor.route=[];actor.goal=null;actor.timer=2;actor.needsPlan=false
+ assert(life.walkable(o,actor))
+ o.upgrades.push('studio');life.step(o,.1)
+ collisionFree(o,life.snapshot(o).daniel)
+ previous=copy(life.snapshot(o))
+ for(let n=0;n<500;n++){
+  life.step(o,.1)
+  for(const [key,current] of Object.entries(life.snapshot(o))){
+   collisionFree(o,current)
+   assert(Math.hypot(current.x-previous[key].x,current.y-previous[key].y)<=8,'new geometry must not leave an unsafe subsequent route')
+  }
+  previous=copy(life.snapshot(o))
+ }
+}
+
+// OS motion preference is honored as well as the in-game setting, and a live
+// preference change stops/restarts a single loop without rebuilding the app.
+{
+ const h=harness(),o=fresh(),s={page:'hub',phase:'play',office:o},handlers=[]
+ h.nodes.set('of-people',{children:[],setAttribute(){},appendChild(){}})
+ const preference={matches:true,addEventListener(type,handler){if(type==='change')handlers.push(handler)}}
+ h.ctx.matchMedia=query=>{assert.equal(query,'(prefers-reduced-motion: reduce)');return preference}
+ h.life.sync(s,true,{reduce:false})
+ assert.equal(h.frames.size,0,'OS reduced motion must not run a continuous RAF loop')
+ const before=copy(h.life.snapshot(o));h.frame(0);h.frame(1000)
+ assert.deepEqual(copy(h.life.snapshot(o)),before)
+ preference.matches=false;handlers.forEach(handler=>handler())
+ assert.equal(h.frames.size,1)
+ h.frame(2000);h.frame(2100)
+ preference.matches=true;handlers.forEach(handler=>handler())
+ assert.equal(h.frames.size,0)
+ h.life.stop()
+}
+
+// A scope decision pauses coworkers, but must not leave the player's last
+// walking frame running forever or retain a prompt for a coworker who left.
+{
+ const h=harness(),o=fresh(),attrs={}
+ h.nodes.set('of-player',{setAttribute(k,v){attrs[k]=v}})
+ const prompt={textContent:''};h.nodes.set('of-nearby',prompt)
+ o.event='scope'
+ h.life.signal(o,'player-step',{dx:1,dy:0})
+ assert.equal(attrs['data-pose'],'walk')
+ h.life.step(o,.5)
+ h.life.sync({page:'hub',phase:'play',office:o},true,{})
+ assert.equal(attrs['data-pose'],'idle')
+ assert.equal(h.life.create(o).elapsed,0,'the waiting coworkers stay paused')
+ const near=h.life.target(o,'daniel');o.player={x:near.x+45,y:near.y+15}
+ h.life.sync({page:'hub',phase:'play',office:o},true,{})
+ assert.match(prompt.textContent,/Daniel/)
+ o.player={x:330,y:575}
+ h.life.sync({page:'hub',phase:'play',office:o},true,{})
+ assert.equal(prompt.textContent,'')
+ h.life.stop()
+}
+
+console.log('Office life passed · routines, continuous movement, collisions, live targets, work/fatigue, smalltalk, save isolation, pauses and OS reduced motion.')

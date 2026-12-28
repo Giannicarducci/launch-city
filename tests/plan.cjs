@@ -22,7 +22,7 @@ function reset(variant=0){
 }
 const act=(a,id='')=>{P.act('plan-'+a,String(id),current);return P.view(current)}
 const input=(key,value,field='pl',event='input')=>fns[event]({target:{dataset:{[field]:key},value:String(value)}})
-const say=(key,v)=>{input(key,v,'reply');return act('speak',key)}
+const say=(key,v)=>{input(key,v,'reply');act('speak',key);if(current.plan.pendingDecision)return act('confirm-decision',key);return P.view(current)}
 const score=()=>P.report(current).scores.map(v=>v.n).join('')
 function sources(){for(const k of ['ledger','tech','venue'])act('source',k)}
 function review(){
@@ -195,3 +195,27 @@ assert.doesNotMatch(context.body,/Uncited title|Secret source body|Hidden body|H
 assert.equal(P.paste(current,'rationale','Locked'),false)
 assert.doesNotMatch(P.view(current),/Challenge with AI/)
 console.log('Brief context, safe editable draft insertion, coached and independent access and usage totals passed.')
+
+// Review the actual model interpretation, and discard generated character text
+// if the player corrects that interpretation before committing it.
+reset(1)
+Object.assign(current.plan,{handoff:'clarify',order:['count','care','pilot'],sources:['ledger','tech','venue'],focus:'count',metric:'count',stop:'count',date:'daily',owner:'daniel',fee:'4',contribution:'2.5'})
+current.phase='defense';P.view(current)
+runtime.AI={label:()=>'AI test',ready:()=>true,run:(s,o,cb)=>{cb({decision:'gap',reply:'The payment total stayed flat.'});return false}}
+input('reply','Weekly fee change is $0 based on 1,500 settled orders in both weeks.','reply')
+const beforeInterpretation=JSON.stringify({fees,memory})
+assert.match(act('speak','reply'),/AI interpretation/)
+assert.equal(current.plan.reply,'')
+assert.equal(current.plan.pendingDecision.code,'gap')
+assert.equal(JSON.stringify({fees,memory}),beforeInterpretation)
+input('reply','loss','decision','change')
+assert.equal(current.plan.pendingDecision.response,null)
+act('confirm-decision','reply')
+assert.equal(current.plan.reply,'loss')
+assert.equal(current.plan.responses.reply.ai,false)
+assert.doesNotMatch(current.plan.responses.reply.text,/payment total stayed flat/)
+console.log('AI decision confirmation passed · actual interpretation reviewed, no early effects, and stale reply discarded after correction')
+for(const text of ['Weekly fee change is $0.25.','Weekly fee loss is $1,200.50.'])
+  assert.equal(P.replayTools.resolveDecision('reply',text),'unknown',text)
+assert.equal(P.replayTools.resolveDecision('reply','Weekly fee loss is $1,200.'),'loss')
+assert.equal(P.replayTools.resolveDecision('reply','Weekly fee change is $0.'),'gap')

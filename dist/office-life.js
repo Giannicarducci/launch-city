@@ -70,13 +70,22 @@ const OfficeLife=(()=>{
   if(store.has(o))return store.get(o)
   const actors={}
   keys.forEach((k,i)=>{actors[k]={key:k,x:homes[k].x,y:i?350:320,pose:i===2?'phone':i===1?'idle':'work',activity:i===2?'Checking a message':i===1?'Heading for coffee':'Working at the desk',facing:1,frame:0,age:0,timer:[9,0,5][i],route:[],goal:null,cycle:0,blocked:0,holdUntil:0,workUntil:0,assignment:o.team?.[k]?.task||'',needsPlan:i===1}})
-  const r={actors,elapsed:0,nextSocial:18,pair:null,pairSerial:0,reduced:false,geometry:(o.upgrades||[]).join('|'),eventPaused:false,playerAnim:{facing:1,until:0},owner:o}
+  const r={actors,elapsed:0,nextSocial:18,pair:null,pairSerial:0,reduced:false,geometry:(o.upgrades||[]).join('|'),eventPaused:false,playerAnim:{facing:1,until:0,elapsed:0},owner:o}
   store.set(o,r)
   return r
  }
  function publicActor(o,r,a){
-  if(r.reduced)return {...homes[a.key],key:a.key,pose:assigned(o,a.key)?'work':'idle',facing:1,frame:0,activity:assigned(o,a.key)?taskLabel(o,a.key):'At the desk'}
-  return {key:a.key,x:a.x,y:a.y,pose:a.pose,facing:a.facing,frame:a.frame,activity:a.activity}
+  if(r.reduced)return {...homes[a.key],key:a.key,pose:assigned(o,a.key)?'work':'idle',facing:1,frame:0,activity:assigned(o,a.key)?taskLabel(o,a.key):'At the desk',speech:''}
+  let speech=''
+  if(a.pose==='chat'){
+   if(a.holdUntil-r.elapsed>5)speech='Hey. What do you need?'
+   else if(r.pair?.started&&r.pair.keys.includes(a.key)){
+    const lines=[['Coffee after this?','Give me two minutes.'],['How’s the morning going?','Better after coffee.'],['Quick break after this?','Meet you in the lounge.']][(r.pairSerial-1)%3]
+    const elapsed=7-(r.pair.until-r.elapsed),index=r.pair.keys.indexOf(a.key)
+    if(index===0&&elapsed<2.9||index===1&&elapsed>3.3&&elapsed<6.7)speech=lines[index]
+   }
+  }
+  return {key:a.key,x:a.x,y:a.y,pose:a.pose,facing:a.facing,frame:a.frame,activity:a.activity,speech}
  }
  function snapshot(o){const r=create(o);return Object.fromEntries(keys.map(k=>[k,publicActor(o,r,r.actors[k])]))}
  function target(o,k){const a=snapshot(o)[k];return a?{x:a.x,y:a.y}:null}
@@ -136,6 +145,9 @@ const OfficeLife=(()=>{
   for(const a of Object.values(r.actors)){
    const member=o.team?.[a.key],task=member?.task||''
    if(task!==a.assignment){a.assignment=task;if(r.pair?.keys.includes(a.key))endPair(r);a.route=[];a.goal=null;a.timer=0;a.needsPlan=true}
+   const tired=(member?.energy??85)<25
+   if(tired&&!a.tired&&a.holdUntil<=r.elapsed){if(r.pair?.keys.includes(a.key))endPair(r);travel(o,a,coffee[a.key],'coffee','Taking a breather',11)}
+   a.tired=tired
    if(a.holdUntil>r.elapsed){a.route=[];state(a,'chat','Talking with you',a.holdUntil-r.elapsed);const p=context.player||o.player;if(p)a.facing=p.x<a.x?-1:1;continue}
    if(a.route.length){
     const next=a.route[0],d=distance(a,next),amount=Math.min(d,speed*dt),candidate={x:a.x+(next.x-a.x)/(d||1)*amount,y:a.y+(next.y-a.y)/(d||1)*amount}
@@ -163,24 +175,26 @@ const OfficeLife=(()=>{
   const r=create(o)
   if(Object.hasOwn(context,'reduced'))r.reduced=!!context.reduced
   if(context.paused||r.reduced)return snapshot(o)
+  const duration=Math.max(0,Math.min(120,Number(seconds)||0))
+  r.playerAnim.elapsed+=duration
   if(o.event){
    if(!r.eventPaused){for(const a of Object.values(r.actors)){a.eventPose=a.pose;a.eventActivity=a.activity;state(a,'idle','Awaiting your scope decision',a.timer)}r.eventPaused=true}
    return snapshot(o)
   }
   if(r.eventPaused){r.eventPaused=false;for(const a of Object.values(r.actors)){a.pose=a.eventPose||'idle';a.activity=a.eventActivity||'Ready';delete a.eventPose;delete a.eventActivity}}
-  let left=Math.max(0,Math.min(120,Number(seconds)||0))
+  let left=duration
   while(left>.00001){const dt=Math.min(.1,left);tick(o,r,dt,context);left-=dt}
   return snapshot(o)
  }
  function signal(o,kind,k){
   if(!o)return
   const r=create(o)
-  if(kind==='player-step'){if(k?.dx)r.playerAnim.facing=k.dx<0?-1:1;r.playerAnim.until=r.elapsed+.23;paint(o);return}
+  if(kind==='player-step'){if(k?.dx)r.playerAnim.facing=k.dx<0?-1:1;r.playerAnim.until=r.playerAnim.elapsed+.23;paint(o);return}
   if(kind==='select'&&r.actors[k]){if(o.player&&distance(o.player,r.actors[k])>145)return;if(r.pair?.keys.includes(k))endPair(r);const a=r.actors[k];a.holdUntil=r.elapsed+9;a.route=[];state(a,'chat','Talking with you',9);paint(o);return}
   if(kind==='break'){endPair(r);for(const a of Object.values(r.actors)){a.holdUntil=0;travel(o,a,coffee[a.key],'coffee','Taking a team break',12)}return}
   if(kind==='work'||kind==='assignment'){
    if(kind==='work')endPair(r)
-   for(const a of Object.values(r.actors))if((!k||a.key===k)&&assigned(o,a.key)){a.workUntil=r.elapsed+24;a.holdUntil=0;travel(o,a,homes[a.key],'work',taskLabel(o,a.key),20)}
+   for(const a of Object.values(r.actors))if((!k||a.key===k)&&assigned(o,a.key)){a.holdUntil=0;if(o.team[a.key].energy<25)travel(o,a,coffee[a.key],'coffee','Taking a breather',11);else{a.workUntil=r.elapsed+24;travel(o,a,homes[a.key],'work',taskLabel(o,a.key),20)}}
   }
  }
  function paint(o,paused=false){
@@ -191,10 +205,15 @@ const OfficeLife=(()=>{
    const a=all[k],node=document.getElementById('of-npc-'+k)
    if(node){node.setAttribute('transform','translate('+a.x.toFixed(2)+' '+a.y.toFixed(2)+')');node.setAttribute('data-pose',a.pose);node.setAttribute('data-facing',String(a.facing));node.setAttribute('data-frame',String(a.frame));node.setAttribute('data-world-y',String(a.y))}
    const hotspot=document.querySelector?.('[data-a="office-target"][data-id="'+k+'"]')
-   if(hotspot){hotspot.style.left=a.x/10+'%';hotspot.style.top=a.y/6.5+'%';hotspot.setAttribute('title',names[k]+' · '+a.activity);const tag=hotspot.querySelector('.of-activity-tag');if(tag&&tag.textContent!==a.activity)tag.textContent=a.activity}
+   if(hotspot){hotspot.style.left=a.x/10+'%';hotspot.style.top=a.y/6.5+'%';hotspot.setAttribute('title',names[k]+' · '+a.activity);hotspot.setAttribute('data-pose',a.pose);const tag=hotspot.querySelector('.of-activity-tag');if(tag&&tag.textContent!==a.activity)tag.textContent=a.activity;const speech=hotspot.querySelector('.of-smalltalk');if(speech&&speech.textContent!==a.speech)speech.textContent=a.speech}
   }
   const player=document.getElementById('of-player')
-  if(player){player.setAttribute('data-pose',r.playerAnim.until>r.elapsed&&!r.reduced?'walk':'idle');player.setAttribute('data-facing',String(r.playerAnim.facing));player.setAttribute('data-frame',String(Math.floor(r.elapsed*7)%4))}
+  if(player){player.setAttribute('data-pose',r.playerAnim.until>r.playerAnim.elapsed&&!r.reduced?'walk':'idle');player.setAttribute('data-facing',String(r.playerAnim.facing));player.setAttribute('data-frame',String(Math.floor(r.playerAnim.elapsed*7)%4))}
+  const prompt=document.getElementById('of-nearby')
+  if(prompt&&typeof OfficeScene!=='undefined'&&o.player){
+   const near=Object.values(OfficeScene.currentTargets(o)).filter(t=>distance(o.player,t)<85).sort((a,b)=>distance(o.player,a)-distance(o.player,b))[0]
+   const text=near?'E · '+near.label:'';if(prompt.textContent!==text)prompt.textContent=text
+  }
   if(layer?.children&&layer.appendChild){const children=Array.from(layer.children),ordered=children.slice().sort((a,b)=>{
    const y=n=>Number(n.getAttribute('transform')?.match(/translate\([^ ,]+[ ,]+([^ )]+)/)?.[1]||0)
    return y(a)-y(b)

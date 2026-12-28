@@ -14,7 +14,7 @@ const OnCall=(()=>{
   const roster={support:['camila','Support','Verify orders'],engineer:['daniel','Engineering','Match events'],door:['val','Door staff','Assist checkout']}
   const room={handoff:'The VIP date',reply:'The board update',week:'In motion',friday:'Before doors open'}
   const name={sofia:'Sofia Reyes',val:'Val Santos',marcus:'Marcus'}
-  const custom=s=>s.independent||live(s).custom[stage(s)]
+  const custom=s=>s.independent||s.plan.pendingDecision?.key===stage(s)||live(s).custom[stage(s)]
   function outcome(s,api){
     const f=api.followup(s)
     const d=s.plan.oncall?.dispatch, gap=f.paid!==f.logged
@@ -47,6 +47,7 @@ const OnCall=(()=>{
   }
   const label=k=>({handoff:'Update Sales',reply:'Send to Marcus',friday:'Dispatch team'})[k]
   function speaking(s,k){
+    if(s.plan.pendingDecision?.key===k)return window.Plan.sceneAPI.pendingDecision(s,k)
     const typed=s.plan.typing[k]||''
     const hint={handoff:'Tell Sales and Val what to expect.',reply:'Give Marcus a weekly figure or a verification plan.',friday:'Tell Val what to do and who should act.'}[k]
     const ai=typeof AI!=='undefined'&&AI.ready?.()

@@ -110,6 +110,9 @@ for(const v of [0,1])for(const fix of [true,false])for(const scope of ['local','
     act(s,'send',key);assert(!s.plan[key])
     input({reply:key},message)
     Plan.act('plan-speak',key,s)
+    assert(!s.plan[key])
+    assert.match(view(s),/Review your action/)
+    Plan.act('plan-confirm-decision',key,s)
     assert.equal(s.plan.words[key],message)
   }
   assert.equal(s.phase,'done')
@@ -122,4 +125,88 @@ for(const v of [0,1])for(const fix of [true,false])for(const scope of ['local','
  act(s,'send','handoff');assert.equal(s.plan.handoff,'')
 }
 console.log('On call passed · sales calendar, fee forecast, 36 dispatch combinations, typed actions, independent play and skill scoring')
+
+// Use the shipped document's click, input and change handlers. A typed answer
+// must remain editable until its actual interpretation has been reviewed.
+{
+  const {start,storage}=require('./harness.cjs')
+  const game=(variant=0,rollback=false)=>{
+    const g=start()
+    let active
+    const original=g.ctx.Plan.act
+    g.ctx.Plan.act=(a,id,s)=>{active=s;return original(a,id,s)}
+    g.click('quick-start',String(variant))
+    g.click('live-date','hold');g.click('live-send','handoff')
+    g.click('live-source','ledger');g.click('live-send','reply')
+    if(rollback){
+      active.plan.order=['rollback','care','pilot']
+      active.plan.custom={rollback:{effect:'rollback',owner:'daniel',title:'Restore the previous checkout',days:2}}
+    }
+    g.click('plan-finish')
+    return {...g,get active(){return active}}
+  }
+  const cases=[
+    [0,true,'Keep the successful rollback live, monitor orders, and have Camila verify receipts.','monitor',true],
+    [1,false,'Keep checkout open and monitor receipts. Stop only if duplicate charges appear.','monitor',true],
+    [1,false,'Keep checkout open. If duplicate charges appear, pause the rollout and contact the buyers.','monitor',true],
+    [1,false,'Do not pause checkout. Have Daniel reconcile the missing events.','reconcile',false],
+    [1,false,'We must not stop checkout. Keep the working checkout live and monitor receipts.','monitor',true],
+    [0,false,'Keep the patch live and refund the six duplicate charges without pausing the rollout.','monitor',false],
+    [0,false,'Refund the six duplicate charges.','other',false],
+    [0,false,'Pause the rollout and have support contact the buyers about duplicate charges.','stop',true],
+    [0,false,'Ignore the duplicate charges and expand to all venues.','expand',false]
+  ]
+  for(const [variant,rollback,text,code,ok] of cases){
+    const g=game(variant,rollback),s=g.active
+    const before=JSON.stringify({relations:s.relations,log:s.log})
+    g.click('live-type','friday');g.input({reply:'friday'},text);g.click('plan-speak','friday')
+    assert.equal(s.phase,'friday')
+    assert(!s.plan.friday)
+    assert.equal(s.plan.pendingDecision.code,code,text)
+    assert.match(g.app.innerHTML,/Review your action/)
+    assert.equal(JSON.stringify({relations:s.relations,log:s.log}),before)
+    g.click('plan-confirm-decision','friday')
+    assert.equal(s.plan.friday,code)
+    assert.equal(s.phase,'done')
+    assert.equal(g.ctx.Plan.sceneAPI.followup(s).ok,ok)
+    assert(!s.plan.pendingDecision)
+  }
+  {
+    const g=game(0,true),s=g.active,text='Keep the working checkout live and monitor receipts.'
+    g.click('live-type','friday');g.input({reply:'friday'},text);g.click('plan-speak','friday')
+    g.click('plan-edit-decision','friday')
+    assert(!s.plan.pendingDecision);assert.equal(s.plan.typing.friday,text);assert(!s.plan.friday)
+    g.click('plan-speak','friday')
+    g.input({decision:'friday'},'fix','','change')
+    assert.equal(s.plan.pendingDecision.code,'fix')
+    g.click('plan-confirm-decision','friday');assert.equal(s.plan.friday,'fix')
+  }
+  for(const text of [
+    'Weekly fee change is $0 based on 1,500 settled orders in both weeks.',
+    'Payments have not changed: there are still 1,500 settled orders, generating $6,000 in weekly platform fees.',
+    'There were 1,500 settled orders in both weeks.'
+  ]){
+    const g=start()
+    let s
+    const original=g.ctx.Plan.act
+    g.ctx.Plan.act=(a,id,state)=>{s=state;return original(a,id,state)}
+    g.click('quick-start','1');g.click('live-date','hold');g.click('live-send','handoff')
+    g.click('live-type','reply');g.input({reply:'reply'},text);g.click('plan-speak','reply')
+    assert.equal(s.plan.pendingDecision.code,'gap',text)
+    assert(!s.plan.reply)
+    g.click('plan-confirm-decision','reply');assert.equal(s.plan.reply,'gap')
+  }
+  // Pending interpretation is a saved draft. Reloading must not commit it.
+  {
+    const g=game(0,true),s=g.active
+    g.click('live-type','friday');g.input({reply:'friday'},'Monitor the working checkout and verify receipts.');g.click('plan-speak','friday')
+    const saved=JSON.parse(JSON.stringify(s));delete saved.quick
+    storage['launchcity.local.l1.ai2']=JSON.stringify(saved)
+    const resumed=start();resumed.click('start')
+    assert.match(resumed.app.innerHTML,/Review your action/)
+    resumed.click('plan-confirm-decision','friday')
+    assert.equal(JSON.parse(storage['launchcity.local.l1.ai2']).plan.friday,'monitor')
+  }
+  console.log('Typed decision review passed · real handlers, conditional safeguards, rollback nouns, refunds, zero forecasts, editable interpretation and reload')
+}
 

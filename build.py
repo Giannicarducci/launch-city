@@ -1,8 +1,12 @@
 from pathlib import Path
-import re,base64,sys,zipfile
+import re,base64,argparse,zipfile
 root=Path(__file__).resolve().parent
 d=root/'dist'
-out=Path(sys.argv[1]) if len(sys.argv)>1 else root
+parser=argparse.ArgumentParser(description='Build the standalone Launch City game.')
+parser.add_argument('output',nargs='?',type=Path,default=root,help='Output directory (defaults to the project root).')
+parser.add_argument('--zip',action='store_true',help='Also package the editable source and tests.')
+args=parser.parse_args()
+out=args.output
 out.mkdir(exist_ok=True,parents=True)
 html=(d/'index.html').read_text()
 def css(m):
@@ -22,12 +26,17 @@ assert not any(k in html for k in ['assets/','<script src=','<link rel="styleshe
 f=out/'Launch-City-Level-1-AI.html'
 f.write_text(html)
 print(f,f.stat().st_size)
-if '--zip' in sys.argv:
+if args.zip:
  z=out/'Launch-City-Level-1-AI-Source.zip'
- paths=[d/'index.html',root/'README.md',root/'FUTURE-LEVELS.md',root/'office-art-direction.md',root/'build.py',*d.glob('*.css'),*d.glob('*.js'),*(d/'assets').glob('*'),*(root/'tests').glob('*.cjs')]
+ paths=[d/'index.html',root/'README.md',root/'LICENSE',root/'CONTRIBUTING.md',root/'FUTURE-LEVELS.md',root/'office-art-direction.md',root/'build.py',*d.glob('*.css'),*d.glob('*.js'),*(d/'assets').glob('*'),*(root/'tests').glob('*.cjs'),*(root/'docs').glob('*.md'),*(root/'.github').rglob('*.md'),*(root/'.github'/'workflows').glob('*.yml')]
  with zipfile.ZipFile(z,'w',compression=zipfile.ZIP_DEFLATED) as archive:
   for p in sorted(paths):
    if p.is_file():archive.write(p,'Launch-City/'+str(p.relative_to(root)))
- with zipfile.ZipFile(z) as test:assert test.testzip() is None
+ with zipfile.ZipFile(z) as test:
+  assert test.testzip() is None
+  assert 'Launch-City/LICENSE' in test.namelist()
+  assert 'Launch-City/dist/saves.js' in test.namelist()
+  assert 'Launch-City/tests/run.cjs' in test.namelist()
+  assert 'Launch-City/docs/GAME-REPORT-AND-DEVELOPER-HANDOVER.md' in test.namelist()
  print(z,z.stat().st_size)
 

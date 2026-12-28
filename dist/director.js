@@ -158,12 +158,11 @@ const Director=(()=>{
  }
  function coaching(s){
   const replay=text=>typeof G==='undefined'||!G.icon?'':'<button type="button" class="fc-listen" data-a="listen" data-id="mentor" data-words="'+esc(text)+'" aria-label="Hear Rae’s advice" title="Replay dialogue">'+G.icon('sound',16)+'</button>'
-  const {tip,caseId}=mentor(s),practice=window.TrainingCases.find(v=>v.id==='aced-'+caseId)
+  const {tip}=mentor(s)
   const hist=(s.coaching||[]).slice(-3).map(t=>'<article class="coachTurn"><strong>'+esc(t.ask)+'</strong><p>'+esc(t.answer)+'</p><div class="spread"><small>'+esc(t.mode)+'</small>'+replay(t.answer)+'</div></article>').join('')
   return '<div class="row">'+face('mentor',54)+'<div><h3>Rae Morgan</h3><span class="muted">PM mentor · Private session</span></div>'+replay(tip)+'</div><p>'+esc(tip)+'</p>'+
     (s.sheetSummary?'<details class="aiDetails"><summary>Your workbook</summary><p>'+esc(s.sheetSummary)+'</p></details>':'')+
-    hist+'<div class="stack"><label for="mentorAsk">Ask about your approach · no time cost</label><textarea id="mentorAsk" maxlength="640" rows="3" placeholder="What am I overlooking in my plan?">'+esc(s.askDraft||'')+'</textarea>'+(typeof Mic==='undefined'?'':Mic.panel('mentor'))+'<div class="row wrap">'+btn('mentor-send','','Ask Rae')+btn('ai','',AI.label(),'btn ghost')+'</div></div>'+
-    (practice?'<section class="coachCase"><small>Related practice · '+esc(practice.skill)+'</small>'+btn('studio',practice.id,esc(practice.title)+' '+icon('chevron',17),'miniLink')+'</section>':'')
+    hist+'<div class="stack"><label for="mentorAsk">Ask about your approach · no time cost</label><textarea id="mentorAsk" maxlength="640" rows="3" placeholder="What am I overlooking in my plan?">'+esc(s.askDraft||'')+'</textarea>'+(typeof Mic==='undefined'?'':Mic.panel('mentor'))+'<div class="row wrap">'+btn('mentor-send','','Ask Rae')+btn('ai','',AI.label(),'btn ghost')+'</div></div>'
  }
  function ask(s){
    const ask=s.askDraft?.trim()
@@ -189,13 +188,12 @@ const Director=(()=>{
    const reminder=s.independent?'Independent run · no mentor hints or suggested answers. The work assistant is allowed.':'Coached run · prompts and private coaching available.'
    const paired=prev?.variant===1-s.variant&&s.independent&&prev.independent
    const consistent=paired?now.scores.filter(({n},i)=>n>=2&&prev.scores[i]>=2).length:0
-   const intro=paired?'<div class="transfer"><b>'+consistent+' of 6 skills met in both independent runs</b><p>'+(consistent===6?'You adapted across both versions of this incident. Try a new industry in Case Studio and defend your reasoning again.':'Look for the skills that dropped below 2 in either run. Which changed assumption would have altered your approach?')+'</p></div>':''
+   const intro=paired?'<div class="transfer"><b>'+consistent+' of 6 skills met in both independent runs</b><p>'+(consistent===6?'You adapted across both versions of this incident. Review which evidence changed your reasoning between the two cases.':'Look for the skills that dropped below 2 in either run. Which changed assumption would have altered your approach?')+'</p></div>':''
    return intro+'<details class="aiDetails report"><summary>'+(prev?'Compare with your last run':'Practice conditions')+'</summary><p>'+reminder+'</p>'+(prev?'<p class="muted">Previous run · '+(prev.independent?'Independent':'Coached')+'. Different cases test different constraints. Use these changes to guide practice.</p>'+rows:'<p class="muted">Replay for a comparison across cases.</p>')+'</details>'
  }
  function after(s){
-  const practice=window.TrainingCases.find(c=>c.id==='aced-'+mentor(s).caseId)
   const logs=(s.alerts||[]).map(x=>name(x.k)+' · '+x.state).join('  /  ')
-  return Culture.summary(s)+report(s)+'<section class="afterCoach"><div class="row">'+face('mentor',50)+'<div><small class="eyebrow">Your development plan</small><h2>Debrief with Rae</h2></div></div>'+(logs?'<p class="muted">Follow-ups · '+esc(logs)+'</p>':'')+'<div class="row wrap">'+btn('coach','','Review my decisions')+btn('team','','Team trust','btn alt')+(practice?btn('studio',practice.id,'Practice · '+esc(practice.skill),'btn ghost'):'')+'</div></section>'
+  return Culture.summary(s)+report(s)+'<section class="afterCoach"><div class="row">'+face('mentor',50)+'<div><small class="eyebrow">Your development plan</small><h2>Debrief with Rae</h2></div></div>'+(logs?'<p class="muted">Follow-ups · '+esc(logs)+'</p>':'')+'<div class="row wrap">'+btn('coach','','Review my decisions')+btn('team','','Team trust','btn alt')+'</div></section>'
  }
  return {triage,bond,relate,relationships,carry,interrupt,handleAlerts,nextAlert,alertView,pending,coaching,ask,after}
 })()

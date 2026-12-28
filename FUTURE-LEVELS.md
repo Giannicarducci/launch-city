@@ -1,5 +1,19 @@
 # Product judgment across future levels
 
+## Access and payments
+
+Level 1 is free to play. Level 2 and every later level require paid access through Stripe. Completing Level 1 does not grant paid access. Later levels remain planned and are not currently playable or available to purchase.
+
+Use Stripe-hosted Checkout for a one-time $69 purchase that unlocks Level 2 and all later levels as they are released. There is no subscription or recurring charge. The dollar currency code and tax treatment must be confirmed before configuring the live Stripe price.
+
+Before releasing paid levels, add a hosted backend with player identity and persistent purchase entitlements. Create Checkout Sessions in payment mode on the server using the configured one-time Stripe price. Verify signed Stripe webhooks, check payment status, and grant access idempotently after confirmed payment, including delayed payment success. A checkout return URL or browser save must never grant paid access. Define refund and dispute behavior before launch.
+
+Authorize every paid-level request on the server and protect delivery of paid content. Keep Stripe secret keys on the server. The current downloadable standalone HTML and local browser saves cannot enforce a paywall for content bundled inside them; retain the standalone release as the free Level 1 experience.
+
+Acceptance checks: Level 1 works without payment; unpaid players cannot retrieve Level 2+ content; canceled, failed and pending payments do not unlock it; confirmed purchases survive sign-in on another device; duplicate webhook deliveries do not duplicate entitlements. Test payments in a Stripe sandbox before enabling live checkout.
+
+Implementation reference: [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment).
+
 Open each level on a task the player can try. Let coworkers interrupt with decisions that change what happens next. Show the outcome in the workplace, with a deeper skills review available on demand.
 
 Use the same underlying design exercise in different workplaces. Aced’s [Product Sense Interviews Explained](https://www.youtube.com/watch?v=S4W8SqnpLos) informed this sequence. The scenarios, role-play and prototype logic are original. The game also links to the lesson from The Last Ferry Home in Case Studio.

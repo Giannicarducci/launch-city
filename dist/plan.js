@@ -385,7 +385,35 @@
   // A count of orders is not a dollar amount.
   function feeLoss(x){
     const amounts=x.replace(/\b(?:1200|1\.2k)\s+(?:(?:paid|settled|unique|successful|valid|confirmed|mobile|completed)\s+)*(?:orders?|payments?|events?|buyers?|purchases?|transactions?|tickets?|starts?)\b/g,'');
-    return /(?:\$|usd\s*)\s*(?:1200(?:\.00)?|1\.2k)\b|\b(?:1200|1\.2k|twelve hundred|one thousand two hundred)\s*(?:usd|dollars|(?:in |less in |of )?(?:weekly )?(?:fees?|revenue))\b|(?:fees?|revenue|loss)\s+(?:are |is |fell |down |drop |loss |of |by |declined |decreased |lost |-|= )*(?:1200|1\.2k|twelve hundred|one thousand two hundred)\b/.test(amounts);
+    return /(?:\$|usd\s*)\s*(?:1200(?:\.00)?|1\.2k)\b(?!\d|\.\d)|\b(?:1200|1\.2k|twelve hundred|one thousand two hundred)\s*(?:usd|dollars|(?:in |less in |of )?(?:weekly )?(?:fees?|revenue))\b|(?:fees?|revenue|loss)\s+(?:are |is |fell |down |drop |loss |of |by |declined |decreased |lost |-|= )*(?:1200(?:\.00)?|1\.2k|twelve hundred|one thousand two hundred)\b(?!\d|\.\d)/.test(amounts);
+  }
+  function feeUnchanged(x){
+    const zero='(?:\\$\\s*0(?:\\.0{1,2})?\\b(?!\\d|\\.\\d)|0(?:\\.0{1,2})?\\s*(?:usd|dollars)\\b|zero\\b)';
+    return new RegExp('(?:fees?|revenue)(?:\\s+(?:change|impact|difference|loss|drop|decline))?\\s*(?:(?:is|are|of|equals?|remains?)\\s+|[=:]\\s*)?'+zero).test(x)||
+      new RegExp('(?:change|impact|difference|loss|drop|decline)\\s*(?:(?:in|to)\\s+(?:weekly\\s+)?(?:fees?|revenue)\\s*)?(?:(?:is|of|equals?)\\s+|[=:]\\s*)?'+zero).test(x)||
+      /\b(?:payments?|paid orders?|settled orders?|fees?|revenue)\b.{0,25}\b(?:ha[sv]e? not changed|did not change|stayed the same|remain(?:ed|s)? the same)\b/.test(x)||
+      /\b\d+\s+(?:(?:paid|settled|successful|valid|confirmed)\s+)+(?:orders?|payments?)\s+(?:in |for )?both (?:weeks|periods)\b/.test(x);
+  }
+  // Interpret instructions for this dispatch, rather than every action word in
+  // a description. Conditional safeguards remain in the player's wording but
+  // do not pause a working checkout before their trigger has occurred.
+  function fridayActions(text){
+    const normalized=text.toLowerCase().replace(/[’]/g,"'");
+    const parts=normalized.split(/[.;\n]+/).flatMap(sentence=>{
+      const value=sentence.trim();
+      if(/^(?:only )?(?:if|unless|when|once|after|before|provided|in case)\b/.test(value))return [];
+      return value.split(/,|\b(?:and|but|then)\b/).filter(part=>
+        !/\b(?:if|unless|when|once|provided|in case|only after|only before)\b/.test(part));
+    });
+    const actionWords='(?:expan\\w*|extend\\w*|roll\\s*out|ship\\w*|deploy\\w*|widen\\w*|launch\\w*|ignor\\w*|disregard\\w*|accept\\w*|tolerat\\w*|overlook\\w*|dismiss\\w*|skip\\w*|paus\\w*|stop\\w*|halt\\w*|hold\\w*|revert\\w*|suspend\\w*|freez\\w*|block\\w*|roll\\s*back|rollback|refund\\w*|shut\\w*|disable\\w*|turn\\s*off)';
+    const negated=new RegExp('\\b(?:do not|don\'t|won\'t|wouldn\'t|shouldn\'t|cannot|can\'t|must not|never|not to|not|without|avoid|prevent|no need to|no)(?:\\s+\\w+){0,2}?\\s+'+actionWords+'\\b','g');
+    const x=parts.map(part=>part.replace(negated,'')).join('. ');
+    const expand=/\b(?:ignore|accept|disregard|overlook|dismiss|skip|tolerate)\b.{0,34}(?:double|duplicat)|\b(?:expand|extend|roll\s*out|ship|deploy|widen|launch)\b.{0,35}(?:all |every|nationwide|everywhere|more venue|the rollout)/.test(x);
+    const pause=/\b(?:pause|stop|halt|suspend|freeze|hold|disable|block|shut(?: down)?|turn off)\b.{0,35}\b(?:rollout|release|checkout|patch|payments?|sales|charging|form)\b|\b(?:roll back|revert)\b|\brollback\s+(?:the|this|affected|checkout|release|patch)\b/.test(x);
+    const fix=/\b(?:assist\w*|alternative|workaround|fallback)\b|\bmanual (?:order|checkout|sale)|\b(?:fix|repair)\b.{0,25}\b(?:payment|checkout|form)\b|\bweb link\b/.test(x);
+    const reconcile=/\breconcil\w*\b|\b(?:match|repair|fix|recover|restore|correct)\b.{0,35}\b(?:events?|tracking|records?|report|gap)\b|\binstrument\w*\b/.test(x);
+    const monitor=/\b(?:keep|continue)\b.{0,45}\b(?:open|live|current|previous|working|checkout|rollout|form)\b|\b(?:monitor|verify|stable|watch|receipts?)\b|\bcheck\b.{0,20}\btickets?\b/.test(x);
+    return {expand,pause,code:expand?'expand':pause?'stop':fix?'fix':reconcile?'reconcile':monitor?'monitor':/\b(?:expand|widen|roll out)\b/.test(x)?'expand':'other'};
   }
   function resolveDecision(key,text,r){
     const x=text.toLowerCase().replace(/[’]/g,"'").replace(/,/g,'');
@@ -395,9 +423,9 @@
       if(code==='gap'&&/(?:fee|revenue).{0,10}(?:loss|down|declin|drop|decreas|fell).{0,8}\$[1-9]/.test(x))return 'unknown';
     }
     if(key==='friday'){
-      const affirmative=x.replace(/\b(?:avoid|no|never|won't|don't|do not|not|halt|pause|stop|hold|delay|cancel|before|without|block|prevent)(?:\s+the)?\s+(?:expan\w*|extend\w*|roll ?out|ship\w*|deploy\w*|widen\w*|launch\w*|ignor\w*|disregard\w*)/g,'');
-      if(/\b(?:ignore|accept|disregard|overlook|dismiss|skip|tolerate)\b.{0,34}(?:double|duplicat)|\b(?:expand|extend|roll ?out|ship|deploy|widen|launch)\b.{0,28}(?:all |every|nationwide|everywhere|more venue|the rollout)/.test(affirmative))return 'expand';
-      if(code==='stop'&&/\b(?:do not|don't|won't|never)\s+(?:stop|pause|halt|revert|suspend|freeze|block|roll ?back)/.test(x))return 'other';
+      const actions=fridayActions(text);
+      if(actions.expand||actions.pause)return actions.code;
+      if(code==='stop')return actions.code;
     }
     return code;
   }
@@ -411,17 +439,11 @@
     if(key==='reply'){
       const t=x.replace(/,/g,'');
       if(/13200|\b13\.2k\b/.test(t)&&!/(not|isn't|is not|instead of) (a )?(\$)?13/.test(t))return 'gross';
-      if(/no (real |actual |confirmed )?(fee |revenue |order |payment )?(decline|loss|drop|impact|decrease|change)|flat|unchanged|no money lost|no lost|tracking (gap|issue|error)|recording (gap|issue)|reporting (gap|issue)|same number|zero (loss|impact)|missing (analytics|events)/.test(t))return 'gap';
+      if(feeUnchanged(t)||/no (real |actual |confirmed )?(fee |revenue |order |payment )?(decline|loss|drop|impact|decrease|change)|flat|unchanged|no money lost|no lost|tracking (gap|issue|error)|recording (gap|issue)|reporting (gap|issue)|same number|zero (loss|impact)|missing (analytics|events)/.test(t))return 'gap';
       if(feeLoss(t))return 'loss';
       return /hold|verify|reconcil|check|wait|pending|not yet|don't know|uncertain|unverified|confirm|before|compare|validate/.test(t)?'ask':'unknown';
     }
-    if(/(?:no|never|don't|do not|won't) (?:expand|roll out|widen).{0,40}(?:double|duplicate)/.test(x))return 'stop';
-    if(/do not (stop|pause|halt)|don't (stop|pause|halt)|no (need to )?(pause|rollback)|no duplicate/.test(x))return /reconcil|missing|event gap|track|instrument/.test(x)?'reconcile':'monitor';
-    if(/pause|revert|roll ?back|freeze|shut|stop|halt|suspend|disable|turn off|contain|kill switch|refund|block/.test(x))return 'stop';
-    if(/assist|alternative|workaround|fallback|old(er)? (device|phone)|manual (order|checkout|sale)|form|fix .*payment|repair .*checkout|web link/.test(x))return 'fix';
-    if(/reconcil|missing|fix .*event|track|gap|instrument|correct .*report/.test(x))return 'reconcile';
-    if(/keep |monitor|continue|verify|stay|stable|no lift|flat|watch|receipt|no gain|check .*ticket/.test(x))return 'monitor';
-    return /expand|widen|all venues|every venue|roll out/.test(x)?'expand':'other';
+    return fridayActions(text).code;
   }
   function said(s,key){
     const p=s.plan;
@@ -463,6 +485,7 @@
   }
   function sendDecision(s,key){
     const p=s.plan,text=clip(p.typing[key],900);
+    if(p.pendingDecision)return false;
     if(!text)return warn('Tell the team what to do next.');
     if(distinct(text)<3)return warn('Describe what you want the team to do and why.');
     const isFri=key==='friday', isDate=key==='handoff', who=isFri?'val':'sofia', f=isFri?followup(s):null;
@@ -470,9 +493,23 @@
     const facts=isFri?{starts:2000,settledOrders:f.paid,loggedEvents:f.logged,duplicateCharges:f.dupes,previousOrders:1500}:isDate?{vip:s.vip,approver:'Sofia',capacity:10,fullVIPDays:15}:{feePerOrder:4,previousOrders:1500,events:1200,orders:has(s,'ledger')?s.variant?1500:1200:'unverified'};
     const input={facts,relationship:interview(s,who),plan:jobs(p).map(j=>clip(j.title,85)),rationale:clip(p.rationale,350),earlierReply:key==='handoff'?'':clip(said(s,'handoff'),200),player:text};
     const schema={decision:Object.keys(typeOptions[key]),reply:'string'};
-    return run(s,{title:isFri?'Val is replying…':'Sofia is replying…',system:`${task} Classify only what the player actually proposes. Map by intent, including synonyms and negations. ${JSON.stringify(typeOptions[key])}. In reply, react directly to the player in first person in at most 42 words. Mention one concrete implication, not a grade or a category. No new data or dates.`,input,schema},r=>{const code=resolveDecision(key,text,r);deliver(s,key,code,text,code===r?.decision?r:null)});
+    return run(s,{title:isFri?'Val is reading your instruction…':'Sofia is reading your response…',system:`${task} Classify only what the player actually proposes. Map by intent, including synonyms and negations. ${JSON.stringify(typeOptions[key])}. In reply, react directly to the player in first person in at most 42 words. Mention one concrete implication, not a grade or a category. No new data or dates.`,input,schema},r=>{
+      const code=resolveDecision(key,text,r);
+      p.pendingDecision={key,code,text,response:code===r?.decision?r:null};
+      G.toast('Review the interpreted action before confirming.');
+      top();
+    });
+  }
+  function pendingDecision(s,key){
+    const pending=s.plan.pendingDecision;
+    if(pending?.key!==key)return '';
+    return `<section class="pl-reply oc-write" aria-label="Review interpreted action"><h3>Review your action</h3><p>${esc(pending.text)}</p>
+      <label class="pl-field">Interpreted action<select data-decision="${key}" aria-label="Interpreted action">${Object.entries(typeOptions[key]).map(([code,label])=>`<option value="${code}" ${code===pending.code?'selected':''}>${esc(label)}</option>`).join('')}</select></label>
+      <p class="pl-fine">${pending.response?'AI':'Guided'} interpretation. Change the action if it missed your intent, or edit your wording. Confirming locks this decision.</p>
+      <div class="row wrap">${action('edit-decision',key,'Edit wording')}${action('confirm-decision',key,'Confirm action','btn')}</div></section>`;
   }
   function answerBox(s,key,entries){
+    if(s.plan.pendingDecision?.key===key)return pendingDecision(s,key);
     const scene=key==='friday'?'Val':'Sofia';
     const prompts={handoff:'What will you say to Sales, Daniel and Val? What, if anything, will you promise?',reply:'What should Marcus report, what evidence supports it and what remains uncertain?',friday:'Tell Val what to do now, who will own it and what in the data drove your call.'};
     const a=key==='reply'?'pitch':key;
@@ -633,7 +670,7 @@
     getJob,jobs,works,projects,measures,diagnosis,stops,roles,slots,ownerNames,esc,
     action,jobForm,preview,act,readBrief,top,sources,assistant,feasible,problem,
     focus,measuresView,priorities,init,customText,issue,effects,followup,deliver,
-    sendDecision,said,actor,reaction,handOffs:handoffs,pitches,observed,assessment,summary
+    sendDecision,pendingDecision,said,actor,reaction,handOffs:handoffs,pitches,observed,assessment,summary
   };
   function sceneLine(s){
     init(s);
@@ -670,6 +707,16 @@
       if(a==='plan-replay')G.go('restart');
       return;
     }
+    if(['plan-confirm-decision','plan-edit-decision'].includes(a)){
+      const pending=p.pendingDecision;
+      const expected=s.phase==='friday'?'friday':s.phase==='defense'?!p.handoff?'handoff':!p.reply?'reply':'':'';
+      if(!pending||pending.key!==id||id!==expected)return false;
+      delete p.pendingDecision;
+      if(a==='plan-confirm-decision')deliver(s,id,pending.code,pending.text,pending.response);
+      else {p.typing[id]=pending.text;top()}
+      return;
+    }
+    if(p.pendingDecision&&['defense','friday'].includes(s.phase))return false;
     if(s.phase==='friday'){
       if(a==='plan-speak'&&id==='friday')return sendDecision(s,id);
       if(a==='plan-friday'&&followup(s).a[id])deliver(s,'friday',id);
@@ -776,6 +823,10 @@
   });
   document.addEventListener('change',e=>{
     const {pl:k,job}=e.target.dataset||{};
+    const pending=current?.plan?.pendingDecision,decision=e.target.dataset?.decision;
+    if(pending&&decision===pending.key&&Object.hasOwn(typeOptions[decision]||{},e.target.value)){
+      pending.code=e.target.value;pending.response=null;G.save();return;
+    }
     if(!current||current.phase!=='play')return;
     const p=current.plan;
     if(job&&p.draft&&Object.hasOwn(p.draft,job)){p.draft[job]=e.target.value;G.save();return}

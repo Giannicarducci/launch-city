@@ -180,6 +180,17 @@ for(const variant of [0,1]){
  turn('daniel','How did your older phone do on that checkout?')
  assert.equal(s.chat.threads.daniel.at(-1).mode,'AI')
 }
+for(const variant of [0,1]){
+ const {s,turn,responses}=newGame(variant)
+ responses.push({reply:variant?'The payment failed before bank approval. The buyer has no valid ticket in their wallet.':'The buyer was charged and received a valid ticket in their wallet.'})
+ turn('camila','Walk me through the last buyer complaint.')
+ assert.equal(s.chat.threads.camila.at(-1).mode,'Guided')
+ assert.match(s.chat.threads.camila.at(-1).text,variant?/ticket was there/:/couldn’t find a charge/)
+ assert.match(s.ev.customer.body,variant?/valid wallet ticket/:/no matching charge/)
+ responses.push({reply:variant?'The buyer had a valid wallet ticket. No ticket email had arrived.':'The buyer was not charged and did not receive a ticket in their wallet.'})
+ turn('camila','What happened to the buyer?')
+ assert.equal(s.chat.threads.camila.at(-1).mode,'AI','negated payment and ticket claims should preserve their meaning')
+}
 console.log('Chat passed · both cases, six contacts, time bounds, free input, recall, trust, VIP approval and correction, model response boundaries, meeting + email support, scoped AI context and safe draft insertion')
 for(const k of ['sofia','marcus','daniel','camila','vanessa','val']){
  const {s,turn,prompts}=newGame()

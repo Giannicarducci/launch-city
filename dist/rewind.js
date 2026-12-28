@@ -30,6 +30,7 @@ const Rewind=(()=>{
     b.log=b.log.slice(Math.max(0,b.log.length-s.preNoon.log))
     for(const key of ['handoff','reply','friday'])b.plan[key]=''
     Object.assign(b.plan,{words:{},responses:{},typing:{}})
+    delete b.plan.pendingDecision
     delete b.plan.oncall
     return b
   }
@@ -65,6 +66,7 @@ const Rewind=(()=>{
     }
     b.phase='friday'
     p.friday=''
+    delete p.pendingDecision
     for(const key of ['words','responses','typing']){p[key]??={};delete p[key].friday}
     if(p.oncall)delete p.oncall.dispatch
     Director.bond(b,'val')

@@ -163,7 +163,7 @@ function call(s){
  '<div class="fc-compose">'+Mic.panel('call')+'<div class="fc-chips">'+chips+'</div><div class="fc-entry"><textarea aria-label="Reply to '+first(k)+'" id="cc-ask" data-contact="'+k+'" maxlength="900" rows="2" placeholder="Type what you want to say…">'+e(d.drafts[k]||'')+'</textarea>'+b('chat-send',k,i('send',20)+'<span>Send</span><small>5 min</small>','btn cc-send fc-send')+'</div></div>'
  const request=due(s,k)
  return '<section class="fc-floor fc-'+k+'"><aside class="fc-picture">'+face(k,410)+'<div class="fc-info"><div class="eyebrow">'+e(p.role)+'</div><h1>'+e(p.name)+'</h1>'+Culture.chip(s,k)+'</div></aside>'+
- '<div class="fc-body"><div class="spread wrap"><div class="fc-line">'+wave()+'<span>'+(request?'Due '+G.time(request.due):stats?.mood||'Connected')+'</span></div>'+b('go','hub',phone+' End call','fc-end')+'</div>'+
+ '<div class="fc-body"><div class="spread wrap"><div class="fc-line">'+wave()+'<span>'+(request?'Due '+G.time(request.due):stats?.mood||'Connected')+'</span></div>'+b('go',s.city?.scene&&['club','support'].includes(s.city.scene)?'map':'hub',phone+' End call','fc-end')+'</div>'+
  '<div class="fc-speech">'+(mine&&!pending&&tail?.mode?'<div class="fc-previous">You · '+e(mine.text)+'</div>':'')+'<div class="fc-caption"><span>'+caption+'</span>'+readOut(k,text)+'</div><p aria-live="polite">'+e(text)+'</p>'+
  (tail?.fallback?'<small class="muted">'+e(tail.fallback)+'</small>':'')+
  (resolved?'<span class="fc-gain">'+i('check',15)+' Request handled</span>':'')+

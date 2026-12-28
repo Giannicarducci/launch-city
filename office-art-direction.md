@@ -25,3 +25,19 @@ Final generation prompt: a transparent production sprite sheet with four separat
 ## Integration
 
 The final environment, cast and upgrade prop WebP files are included through CSS and embedded by `build.py` in the standalone HTML. Original portraits, original office art, story, AI, speech, evidence, scoring and reviews remain in place. Character portraits in the Team inspector use the original portrait sheet. The floor renderer uses full-body sprites with contact shadows, perspective-matched props, and character depth ordering during movement.
+
+## Living-office animation sheets
+
+Generated with the built-in image_gen tool using the original portrait sheet and the approved full-body cast as references. Final game assets are `dist/assets/office-life-daniel.webp`, `office-life-camila.webp`, `office-life-vanessa.webp` and `office-life-player.webp`. Transparent PNG sources are retained beside each WebP.
+
+Generation brief for each character: a production sprite sheet with exactly four columns and two rows of isolated full-body adult figures. The top row contains consecutive walking-cycle poses (left-foot contact, passing, right-foot contact, opposite passing). The bottom row contains two seated typing poses, standing with coffee, and checking a phone. Preserve the existing face, adult proportions, hairstyle, accessories and clothing. Match the premium realistic GTA6-inspired Miami illustration: detailed skin/fabric, warm highlights and teal shadows. Keep a consistent camera, scale and baseline, transparent margins, and actual alpha; no furniture, environment, labels or grid lines. Daniel retains his black shirt and glasses; Camila her curls, headset and teal trousers; Vanessa her purple blazer; the player his teal tropical shirt and beige chinos.
+
+Routine positions and pose selection animate inside the existing SVG world. The ambient runtime is separate from career state. Walking uses obstacle-aware paths and yields around other people; work, lounge visits, phone checks and paired chats remain visual routines. Explicit work blocks and breaks retain their existing game-clock and resource effects.
+
+## City destination environments
+
+Generated with the built-in image_gen tool using the existing office and Mirage artwork as style references. Game-ready assets: `dist/assets/city-support.webp` and `dist/assets/city-mirage.webp`; matching PNG sources remain beside them.
+
+Support prompt: a wide realistic GTA6-inspired Miami customer support operations room in a converted brick-and-timber Pier 8 warehouse. Include headset workstations, abstract teal/coral queues without readable numbers, acoustic listening booth, pinboard and flow whiteboard, walnut/steel/travertine materials, industrial arched windows overlooking a turquoise canal, warm Florida sun and coral accent lighting. Eye-level entrance camera; distinct from the luxury HQ; no people, text, HUD or logos.
+
+Mirage prompt: a wide realistic Miami beachfront rooftop venue entrance preparing for Friday, matching the original Mirage art. Include Art Deco cream architecture, turquoise tiled reception counter, tablet check-in scanner, guest-list clipboard, coral velvet rope queue, open-air bar and ocean/skyline views, palms, bougainvillea, brass and terrazzo. Warm afternoon light, subtle pink neon sunset icon, cinematic illustrated realism, quiet space for activity panels. No people, readable text, HUD or logos. Original Friday artwork is preserved.

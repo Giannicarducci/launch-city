@@ -7,7 +7,7 @@ Thanks for helping make hands-on product management practice more useful and fun
 1. Try Quick play or Start career and browse the existing issues.
 2. For a small fix, open a pull request directly. For a new level or major mechanic, open an issue describing the player experience first.
 3. Fork the repository, create a branch, and edit the source in `dist/`.
-4. Run `node tests/full.cjs` with Node.js 22 or newer, plus feature checks relevant to your change. Build with `python3 build.py`.
+4. Run all offline checks with `node tests/run.cjs` using Node.js 22 or newer. Build with `python3 build.py`, then run `node tests/run.cjs Launch-City-Level-1-AI.html` to also check the packaged game. GitHub Actions runs the same checks.
 5. Open a pull request explaining the problem, what changed, and how you checked it. Add screenshots for visible changes.
 
 No package install or paid AI service is required. Serve the project with `python3 -m http.server 8000` and visit `http://localhost:8000/dist/`. Live model tests are optional and need local Ollama; do not run them against a cloud service.

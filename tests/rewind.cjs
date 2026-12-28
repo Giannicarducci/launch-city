@@ -13,7 +13,7 @@ const ctx={
   Chat:{people:Object.fromEntries(keys.map(k=>[k,{name:k,role:'Test'}]))},
   requestAnimationFrame:()=>{},document:{addEventListener(){},querySelector:()=>null},
   G:{
-    icon:()=>'',face:()=>'',time:k=>String(k),esc:k=>String(k),cue(){},
+    icon:()=>'',face:()=>'',time:k=>String(k),esc:k=>String(k),cue(){},toast(){},
     save:career,go:career,render:career,
     bond:k=>ctx.Director.bond(career(),k),relate:(...args)=>ctx.Director.relate(career(),...args),
     record:(title,detail)=>career().log.unshift({time:live.min,title,detail})
@@ -45,6 +45,9 @@ function submit(start,move){
     s.independent=true
     s.plan.typing.friday=move.text
     Plan.act('plan-speak','friday',s)
+    assert.equal(s.phase,'friday')
+    assert(s.plan.pendingDecision)
+    Plan.act('plan-confirm-decision','friday',s)
   }else{
     Plan.act('live-release',move.release,s)
     Plan.act('live-crew',move.crew,s)
@@ -58,6 +61,9 @@ function submit(start,move){
 const moves=['pause','local','all'].flatMap(release=>['door','engineer','support'].map(crew=>({release,crew})))
 moves.push({typed:true,text:'Pause the rollout and have support check the double charges.'})
 moves.push({typed:true,text:'Please open an assisted line for older phones.'})
+moves.push({typed:true,text:'Keep the successful rollback live, monitor orders, and have Camila verify receipts.'})
+moves.push({typed:true,text:'Keep checkout open and monitor receipts. Stop only if duplicate charges appear.'})
+moves.push({typed:true,text:'Keep the patch live and refund the six duplicate charges without pausing the rollout.'})
 let total=0
 for(const [variant,eff] of [[0,'pay'],[1,'count'],[0,'rollback'],[0,'pilot'],[1,'pilot']]){
   for(const trust of [-3,0,3]){

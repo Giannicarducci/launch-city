@@ -8,18 +8,30 @@ const Office=(()=>{
   {id:'studio',client:'SOL BAY / EXPANSION',title:'Make room for the next launch',desc:'Prepare shared equipment, train the support rotation, and coordinate the next venue.',reward:850,need:30}
  ]
  const jobs={qa:{title:'Device lab',detail:'Set up the test phones and regression checklist.',skill:'qa'},support:{title:'Support rota',detail:'Prepare coverage and the escalation directory.',skill:'support'},venue:{title:'Venue checklist',detail:'Coordinate contacts and the entrance walkthrough.',skill:'venue'}}
- const upgrades={plants:{title:'Green corners',desc:'Palms, planters, and a little Sol Bay life.',cost:150,level:1},lounge:{title:'Recharge lounge',desc:'A proper coffee station. Breaks restore 32 energy instead of 22.',cost:450,level:2},studio:{title:'Launch studio',desc:'A furnished collaboration corner. Specialists finish 20% more work per block.',cost:800,level:3}}
+ const studioMultiplier=1.5
+ const upgrades={plants:{title:'Green corners',desc:'Palms, planters, and a little Sol Bay life.',cost:150,level:1},lounge:{title:'Recharge lounge',desc:'A proper coffee station. Breaks restore 32 energy instead of 22.',cost:450,level:2},studio:{title:'Launch studio',desc:'A furnished collaboration corner. Each crew member completes '+((studioMultiplier-1)*100)+'% more work per block.',cost:800,level:3}}
+ const workRate=(o,specialist=true)=>(specialist?10:6)*(o.upgrades.includes('studio')?studioMultiplier:1)
  const esc=x=>G.esc(x),ic=(n,z=17)=>G.icon(n,z)
  const btn=(a,id,text,cl='btn',disabled=false)=>'<button type="button" data-a="'+a+'" data-id="'+esc(id)+'" class="'+cl+'" '+(disabled?'disabled':'')+'>'+text+'</button>'
  const name=k=>Chat.people[k].name.split(' ')[0]
  function init(s){
   if(!s.office||s.office.version!==1)s.office={version:1,layout:2,player:{x:490,y:540},credits:350,xp:0,level:1,completed:[],upgrades:[],team:Object.fromEntries(Object.keys(crew).map(k=>[k,{energy:85,task:''}])),contract:null,event:null,tab:'projects',selected:'',journal:[]}
   const o=s.office
-  if(o.layout!==2){const blocks=OfficeScene.getObstacles(o);if(blocks.some(r=>o.player.x>r.x-13&&o.player.x<r.x+r.w+13&&o.player.y>r.y-8&&o.player.y<r.y+r.h+8))o.player={x:490,y:540};o.layout=2}
+  o.player=OfficeScene.safePosition(o,o.player)
+  if(o.layout!==2)o.layout=2
   return o
  }
  const note=(o,text)=>{o.journal.unshift(text);o.journal=o.journal.slice(0,8)}
  const project=o=>projects.find(p=>!o.completed.includes(p.id))
+ function minimumWork(o,p){
+  const blocks=Math.ceil(p.need/workRate(o)),recovery=o.upgrades.includes('lounge')?32:22
+  let energy=Object.values(o.team).map(t=>Math.max(0,Math.min(100,Number.isFinite(t.energy)?t.energy:85))),minutes=0
+  for(let n=0;n<blocks;n++){
+   const breaks=Math.max(0,Math.ceil((25-Math.min(...energy))/recovery))
+   minutes+=breaks*5+10;energy=energy.map(value=>Math.min(100,value+breaks*recovery)-9)
+  }
+  return minutes
+ }
  const finished=o=>o.contract&&Object.values(o.contract.tasks).every(t=>t.progress>=t.need)
  function status(o,k){const t=o.team[k];return t.energy<25?'Needs a break':!t.task?'Available':o.contract?.tasks[t.task]?.progress>=o.contract?.tasks[t.task]?.need?'Ready to hand off':'Working · '+jobs[t.task].title}
  function bar(value,max,cl=''){return '<span class="of-meter '+cl+'"><i style="width:'+Math.min(100,Math.max(0,value/max*100))+'%"></i></span>'}
@@ -27,12 +39,12 @@ const Office=(()=>{
  function projectPanel(s,o){
   const c=o.contract,p=c?projects.find(p=>p.id===c.id):project(o)
   if(!p)return '<div class="of-panel-copy"><span class="of-kicker">ALL THREE DELIVERED</span><h2>A crew that clicks.</h2><p>Your office projects are complete. Take your evidence and priorities to Sofia.</p>'+btn('go','plan',ic('plan')+' Prepare noon brief')+'</div>'
-  if(!c)return '<div class="of-project-intro"><span class="of-kicker">'+p.client+'</span><h2>'+p.title+'</h2><p>'+p.desc+'</p><div class="of-contract-meta"><span>'+ic('clock')+' '+(p.need===20?'20–40':p.need===25?'30–50':'30–50')+' min with a full crew</span><strong>+'+p.reward+' office fund</strong></div><div class="of-project-art" aria-hidden="true">'+ic('ticket',56)+'<span>AFTERGLOW<br><b>CREW FIRST.</b></span></div>'+btn('office-accept',p.id,ic('plus')+' Accept office project','btn of-wide',s.min+20>720)+'<small class="of-muted">Assign your specialists, run a work block, then collect the handoff.</small></div>'
+  if(!c)return '<div class="of-project-intro"><span class="of-kicker">'+p.client+'</span><h2>'+p.title+'</h2><p>'+p.desc+'</p><div class="of-contract-meta"><span>'+ic('clock')+' '+minimumWork(o,p)+' min · specialist plan, including breaks</span><strong>+'+p.reward+' office fund</strong></div><div class="of-project-art" aria-hidden="true">'+ic('ticket',56)+'<span>AFTERGLOW<br><b>CREW FIRST.</b></span></div><p class="of-muted">Office work and breaks use your investigation time. Projects fund office upgrades; they do not award PM evidence or skill credit.</p>'+btn('office-accept',p.id,ic('plus')+' Accept office project','btn of-wide',s.min+minimumWork(o,p)>720)+'<small class="of-muted">Assign your specialists, run a work block, then collect the handoff.</small></div>'
   const done=finished(o)
   return '<div class="of-project-active"><div class="of-panel-heading"><span class="of-kicker">'+p.client+'</span><h2>'+p.title+'</h2><p>'+ (done?'The team is ready. Collect the project to grow your office.':'Match each job to a specialist. The team works together in ten-minute blocks.')+'</p></div><div class="of-tasks">'+Object.entries(c.tasks).map(([id,t])=>{
    const owner=Object.keys(crew).find(k=>o.team[k].task===id),ready=t.progress>=t.need
    return '<article class="of-task '+(ready?'done':'')+'"><div class="spread"><h3>'+ic(ready?'check':id==='qa'?'gear':id==='support'?'support':'ticket')+jobs[id].title+'</h3><span>'+Math.round(t.progress/t.need*100)+'%</span></div>'+bar(t.progress,t.need)+'<div class="of-assignee">'+(owner?G.face(owner,23)+' '+name(owner):'No owner')+'<span>'+(ready?'Ready':owner?(crew[owner].skill===id?'Specialist match':'Learning the role'):'Choose a teammate')+'</span></div><div class="of-assign-buttons" aria-label="Assign '+jobs[id].title+'">'+Object.keys(crew).map(k=>btn('office-assign',k+':'+id,name(k),owner===k?'selected':'',ready)).join('')+'</div></article>'
-  }).join('')+'</div>'+ (done?btn('office-collect','',ic('check')+' Collect +'+c.reward+' fund','btn of-wide'): '<div class="of-project-foot">'+ic('info',15)+' '+(o.upgrades.includes('studio')?'Studio active: specialists do 12 work per block; other roles do 7.2.':'A specialist does 10 work per block; other roles do 6.')+'</div>')+'</div>'
+  }).join('')+'</div>'+ (done?btn('office-collect','',ic('check')+' Collect +'+c.reward+' fund','btn of-wide'): '<div class="of-project-foot">'+ic('info',15)+' '+(o.upgrades.includes('studio')?'Studio active: ':'')+'Specialists do '+workRate(o)+' work per block; other roles do '+workRate(o,false)+'.</div>')+'</div>'
  }
  function teamPanel(s,o){
   const selected=crew[o.selected]?o.selected:'daniel'
@@ -67,7 +79,7 @@ const Office=(()=>{
   }
   if(a==='office-accept'){
    const p=project(o);if(o.contract||!p||p.id!==id)return false
-   if(s.min+20>720){G.toast('The noon brief is close. Come back to office projects in a new case.');return false}
+   if(s.min+minimumWork(o,p)>720){G.toast('This project needs at least '+minimumWork(o,p)+' minutes including recovery. Prepare your noon brief instead.');return false}
    o.contract={id:p.id,reward:p.reward,worked:0,eventSeen:false,tasks:Object.fromEntries(Object.keys(jobs).map(k=>[k,{progress:0,need:p.need}]))};o.event=null
    Object.values(o.team).forEach(t=>t.task='');note(o,'Project accepted · '+p.title);G.record('Office project accepted',p.title);return
   }
@@ -81,7 +93,7 @@ const Office=(()=>{
    const working=Object.keys(crew).filter(k=>o.team[k].task&&o.team[k].energy>=25&&c.tasks[o.team[k].task]?.progress<c.tasks[o.team[k].task]?.need)
    if(!working.length){G.toast('Assign an available teammate before starting a work block.');return false}
    if(!G.spend(10,'Office work block',working.map(name).join(', ')+' advanced the office project.'))return false
-   working.forEach(k=>{const member=o.team[k],t=c.tasks[member.task],rate=crew[k].skill===member.task?10:6;t.progress=Math.min(t.need,t.progress+rate*(o.upgrades.includes('studio')?1.2:1));member.energy=Math.max(0,member.energy-9)})
+   working.forEach(k=>{const member=o.team[k],t=c.tasks[member.task],rate=workRate(o,crew[k].skill===member.task);t.progress=Math.min(t.need,t.progress+rate);member.energy=Math.max(0,member.energy-9)})
    OfficeLife.signal(o,'work')
    c.worked+=10
    if(c.id==='mirage'&&!c.eventSeen){c.eventSeen=true;o.event='scope';note(o,'The venue has requested a scope change.')}
@@ -106,7 +118,7 @@ const Office=(()=>{
   }
   if(a==='office-buy'){
    const u=Object.hasOwn(upgrades,id)?upgrades[id]:null;if(!u||o.upgrades.includes(id)||o.credits<u.cost||o.level<u.level)return false
-   o.credits-=u.cost;o.upgrades.push(id);note(o,u.title+' installed.');G.record('Office upgrade',u.title);return
+   o.credits-=u.cost;o.upgrades.push(id);o.player=OfficeScene.safePosition(o,o.player);note(o,u.title+' installed.');G.record('Office upgrade',u.title);return
   }
   return false
  }

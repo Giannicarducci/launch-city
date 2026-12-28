@@ -2,16 +2,53 @@
 'use strict'
 const root=document.getElementById('app'),dialog=document.getElementById('dialog');
 const KEY='launchcity.local.l1.ai2',OPTIONS=KEY+'.options'
-let s,parked=null,originalWeek=null,options={reduce:false},screen='menu',fromStudio='menu',dialogKey='',timer,failed=false,sessionToast=[],onTurn=false;
+let s,parked=null,originalWeek=null,options={reduce:false},screen='menu',fromStudio='menu',dialogKey='',timer,failed=false,sessionToast=[],onTurn=false,careerStore,saveConflict=false,saveNotice='';
 function fresh(variant=0){return {version:2,variant,player:'Gianni',min:550,phase:'play',page:'hub',vip:'open',tool:'',contact:'',met:{},read:{sofia:true,val:true},ev:{},log:[],notes:'',meetings:{},events:[],spot:'hq',started:false,intro:0}}
 function read(){
- try{let obj=JSON.parse(localStorage.getItem(KEY));options=JSON.parse(localStorage.getItem(OPTIONS))||options;if(obj?.version===2&&obj.ev&&obj.log&&obj.read)return obj}catch{failed=true}
+ try{const prefs=JSON.parse(localStorage.getItem(OPTIONS));if(prefs&&typeof prefs==='object'&&!Array.isArray(prefs))options={...options,...prefs}}catch{}
+ careerStore=CareerSave.open({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},
+  {lock:navigator.locks?.request?job=>navigator.locks.request(KEY,{mode:'exclusive'},job):undefined})
+ failed=careerStore.status==='unavailable'
+ if(careerStore.status==='recovered')saveNotice='Your last good backup was recovered. The damaged save is preserved separately.'
+ if(careerStore.state)return {...fresh(careerStore.state.variant),...careerStore.state}
  return fresh()
 }
 s=read()
 Flow.audioSettings(options)
 Mic.bind(()=>({s,screen,dialog:dialog.open?dialogKey:'',voice:options.voice!==false}))
-function save(){try{localStorage.setItem(OPTIONS,JSON.stringify(options));if(!parked&&!originalWeek&&(s.started||s.studio))localStorage.setItem(KEY,JSON.stringify(s))}catch{if(!failed)toast('Saving is unavailable. Keep this tab open.');failed=true}}
+const careerUI=()=>screen==='game'&&!parked&&!originalWeek&&!s.quick&&!s.retry
+const guidedCareer=()=>careerUI()&&!s.independent
+function persistenceProblem(){
+ if(parked||originalWeek)return ''
+ if(saveConflict)return 'save-conflict'
+ if(careerStore.status==='invalid')return 'save-recovery'
+ try{if(careerStore.changed()){saveConflict=true;return 'save-conflict'}}catch{}
+ return ''
+}
+function writable(){const problem=persistenceProblem();if(!problem)return true;if(!AI.busy)modal(problem);return false}
+function save(){
+ if(careerUI())Player.sync(s)
+ if(guidedCareer())Tutorial.observe(s)
+ try{localStorage.setItem(OPTIONS,JSON.stringify(options))}catch{}
+ if(parked||originalWeek||!(s.started||s.studio))return
+ const savingStore=careerStore
+ const report=result=>{
+  if(savingStore!==careerStore)return false
+  if(result.status==='conflict'){saveConflict=true;if(!parked&&!originalWeek&&!AI.busy)modal('save-conflict');return false}
+  if(result.status==='invalid')return false
+  if(result.status!=='ready'){
+   if(!failed)toast(result.status==='invalid-state'?'This career could not be saved safely. Download a copy from Settings.':'Saving is unavailable. Keep this tab open and download a copy from Settings.')
+   failed=true;return false
+  }
+  failed=false;return true
+ }
+ const result=savingStore.write(s)
+ return result?.then?result.then(report):report(result)
+}
+function downloadSave(raw,name='Launch-City-career-backup.json'){
+ const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a')
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
 function toast(msg){
  if(onTurn){sessionToast.push(msg);return}
  if(dialog.open){
@@ -40,18 +77,19 @@ function go(name){
  if(['restart','settings','help','ai','coach','team'].includes(name))return modal(name)
  if(s.phase!=='play'){s.page='plan';return}
  if(name==='log'&&s.page!=='log')s.from=s.page;
+ if(name==='hub')City.arrive(s,'hq')
  s.page=name
 }
 function bt(a,id,body,cls='btn',attrs=''){return '<button class="'+cls+'" data-a="'+a+'" data-id="'+esc(id)+'" '+attrs+'>'+body+'</button>'}
 const dot=(a,i,t)=>bt(a,'',icon(i,21),'round','aria-label="'+t+'" title="'+t+'"')
 const link=(to,body,cls)=>bt('go',to,body,cls)
 const aiBadge=()=>bt('ai','',icon('bolt',18)+'<span>'+(AI.ready()?AI.label():'Enable AI')+'</span>','engineBadge'+(AI.ready()?' connected':''),'aria-label="AI settings · '+AI.label()+'"')
-const util=()=>'<div class="row">'+aiBadge()+dot('sound',radio.on?'sound':'mute',radio.on?'Mute radio':'Turn radio on')+dot('settings','gear','Settings')+'</div>'
+const util=()=>'<div class="row">'+(careerUI()&&s.phase==='done'?Player.badge(s):'')+aiBadge()+dot('sound',radio.on?'sound':'mute',radio.on?'Mute radio':'Turn radio on')+dot('settings','gear','Settings')+'</div>'
 const loc=()=>'<div class="loc">'+sunset+'<span>SOL BAY<small>FLORIDA</small></span></div>'
 const radioUI=()=>`<div class="row"><button class="radioBtn" data-a="sound" aria-label="${radio.on?'Pause':'Play'} Sol Bay FM"><span class="round">${icon(radio.on?'pause':'play',16)}</span><span><small>SOL BAY FM</small><b>${radio.title}</b></span><span class="wave ${radio.on?'live':''}">${[7,14,22,12,19,9,15,6].map((v,i)=>'<i style="--h:'+v+'px;--d:-'+i*.17+'s"></i>').join('')}</span></button>${radio.on?bt('skipTrack','',icon('chevron',17),'trackNext','aria-label="Next track"'):''}</div>`
 function menu(){return `<main class="cover"><div class="atop">${loc()}${util()}</div>
 <div class="menuMain">${mark}<div class="tagline">Product Manager Simulator</div>
-<div class="menuActions">${bt('start','','<span>'+icon('play',24)+(s.started?s.phase==='done'?'View results':'Continue':'Start career')+'</span>','heroBtn')}${bt('studio','','<span>'+icon('book',22)+'Case Studio</span>','heroBtn alt')}</div>
+<div class="menuActions">${bt('start','','<span>'+icon('play',24)+(s.started?s.phase==='done'?'View results':'Continue':'Start career')+'</span>','heroBtn')}</div>
 <div class="subMenu">${bt('quick-info','',icon('bolt',16)+' Quick play <small>2 min</small>','menuMinor rq-start')}${bt('help','',icon('info',16)+' How to play','menuMinor')}${s.started?'<span>Level 01 · '+(s.independent?'Independent':'Coached')+'</span>':bt('independent','',icon(s.independent?'star':'users',16)+(s.independent?' Independent':' Coached'),'menuMinor','title="Switch coaching on or off" aria-pressed="'+!s.independent+'"')}</div>
 </div><div class="bottom">${radioUI()}<div class="chapter"><b>Level 01</b> Your first Monday</div></div></main>`}
 const keys=['marcus','daniel','vanessa','camila','sofia','val']
@@ -63,19 +101,11 @@ function hud(){
  const left=720-s.min;return `<header class="hud">
 ${bt('objective','',sunset+'<span class="hudTitle"><small>'+(originalWeek?'PRACTICE':parked?'QUICK PLAY':'LEVEL 01')+'</small><strong>Your first Monday</strong></span>','row mission','aria-label="Mission objectives"')}
 <div class="clock">${icon('clock',19)}<b>${s.phase==='done'?'8:00 PM':s.phase==='friday'?'7:40 PM':time(s.min)}</b><span class="until">${s.phase==='play'?left?left+' min to review':'Sprint due':s.phase==='done'?'Week in review':s.phase==='friday'?'Friday':'Noon review'}</span></div>
-<div class="row hudRight">${parked||originalWeek?bt('menu','',icon('close',17)+(originalWeek?' End replay':' Exit practice'),'btn ghost rq-exit'):Work.badge()}${Flow.voiceButton(options)}${bt('coach','',face('mentor',30)+'<span>Mentor</span>','coachBtn','aria-label="Talk to your PM mentor"')}${s.phase==='play'?bt('go','log',icon('note',18)+Object.keys(s.ev).length,'noteCount','aria-label="View evidence"'):''}${dot('settings','gear','Settings')}</div>
+<div class="row hudRight">${careerUI()?Player.badge(s):''}${parked||originalWeek?bt('menu','',icon('close',17)+(originalWeek?' End replay':' Exit practice'),'btn ghost rq-exit'):Work.badge()}${Flow.voiceButton(options)}${bt('coach','',face('mentor',30)+'<span>Mentor</span>','coachBtn','aria-label="Talk to your PM mentor"')}${s.phase==='play'?bt('go','log',icon('note',18)+Object.keys(s.ev).length,'noteCount','aria-label="View evidence"'):''}${dot('settings','gear','Settings')}</div>
 </header>`
 }
 const vipStatus=()=>({open:'Vanessa is waiting for a reply about a two-week estimate.',promised:'You backed a two-week VIP date. The team has not approved it.',held:'Sales is holding off on a date for the VIP feature.',repaired:'You withdrew the two-week commitment. Val expects an update.'})[s.vip]
-const sites={
- hq:{i:'office',name:'Afterglow HQ',sub:'Downtown',body:'Your desk overlooks Sol Bay. Examine the mobile funnel, business model and engineering backlog here.',k:'daniel',target:'analytics',tool:'View analytics'},
- club:{i:'music',name:'Mirage',sub:'Beach district',body:'Afterglow’s biggest venue is getting ready for Friday. Val is available to talk about the trouble at her door.',k:'val',target:'test',tool:'Try a ticket'},
- support:{i:'support',name:'Support',sub:'Pier 8',body:'Camila’s team spent the weekend fielding complaints. Read their cases or ask about a specific customer.',k:'camila',target:'support',tool:'Open cases'}
-}
-function mapView(){
- const item=sites[s.spot];return `<div class="mapStage"><div class="mapArt"><div class="mapName"><h1>Sol Bay</h1><div class="eyebrow">Monday · ${time(s.min)}</div></div>${Object.entries(sites).map(([k,o])=>bt('spot',k,'<span>'+icon(o.i,21)+'</span><b>'+o.name+'</b>','mapPin '+k+(k===s.spot?' selected':''))).join('')}</div>
- <section class="place"><div><div class="eyebrow">${item.sub}</div><h2>${item.name}</h2></div><p>${item.body}</p><div class="row wrap">${bt('contact',item.k,face(item.k,28)+' Talk to '+Chat.people[item.k].name.split(' ')[0])}${bt('tool',item.target,item.tool,'btn alt')}</div></section></div>`
-}
+function mapView(){return City.view(s)}
 const meetings={
  standup:['Engineering stand-up',15,'daniel','Compare a device test with the open bug list.',s=>s.variant?'I can find a valid ticket in the wallet, but on the older phone the confirmation event never reached our report. We have 10 team-days. Reconnecting tracking takes three.':'The new form on the older phone freezes before we contact the bank. No ticket. We have 10 team-days. Repairs and regression tests take five.','tech','Device test with Daniel'],
  listening:['Listen to a customer call',15,'camila','Listen to a buyer describe the confirmation screen.',s=>s.variant?'I never saw a success screen, but my ticket was in the wallet. I almost paid twice before I found it.':'I pressed Pay on my old phone three times. Nothing happened. There was no ticket in my wallet and the bank showed no charge.','customer','Buyer call'],
@@ -98,16 +128,19 @@ function studio(){
  return '<div class="game inApp finish"><header class="hud"><div class="row">'+bt('studio-back','',icon('back',19)+(fromStudio==='game'?'Back to career':'Main menu'),'btn ghost')+'</div>'+aiBadge()+'</header><main class="pane studioContainer">'+Studio.view(s)+'</main></div>'
 }
 function game(){
+ const tutorial=guidedCareer()?Tutorial.view(s):''
  let body=s.page==='incident'?Incident.view(s):s.page==='trace'?Flow.trace(s):s.page==='call'?Flow.call(s):s.page==='hub'?Office.view(s):s.page==='map'?mapView():s.page==='chat'?Chat.view(s):s.page==='desk'?Desk.view(s):s.page==='calendar'?calendar():s.page==='log'?log():s.page==='sense'?Sense.view(s):Plan.view(s)
  const focus=s.page!=='hub'&&s.page!=='map';
- return `<div class="game sc-${s.page} ph-${s.phase} ${focus?'inApp':''} ${s.phase!=='play'?'finish':''}">${hud()}${focus?'<main class="pane">'+body+'</main>':body}${s.phase==='play'?dock():''}</div>`
+ return `<div class="game sc-${s.page} ph-${s.phase} ${focus?'inApp':''} ${s.phase!=='play'?'finish':''} ${tutorial?'has-tutorial':''} ${tutorial&&s.tutorial.collapsed?'tu-condensed':''}">${hud()}${tutorial}${focus?'<main class="pane">'+body+'</main>':body}${s.phase==='play'?dock():''}</div>`
 }
 function modal(k,id=''){
  Mic.leave()
  dialogKey=k;let t='',b=''
  const item=(title,body)=>'<div><h3>'+title+'</h3><p class="muted" style="margin-top:5px">'+body+'</p></div>'
- dialog.className=k==='work'?'workDialog':k==='team'?'teamDialog':''
+ dialog.className=k==='prologue'?'prologueDialog':k==='player'?'playerDialog':k==='work'?'workDialog':k==='team'?'teamDialog':''
  if(k==='quick-info'){t='Play the final shift';b=Debrief.quickInfo()}
+ else if(k==='prologue'){t='Your first Monday';b=Tutorial.prologue(s,screen==='game');if(screen==='game'&&!parked&&!originalWeek)s.prologueSeen=true}
+ else if(k==='player'){t='Player status';b=Player.view(s)}
  else if(k==='work'){t='PM work assistant';b=Work.view()}
  else if(k==='ai'){t='Local AI';b=AI.settings()
   if(s.phase==='done'&&screen==='game'&&!s.weekReview?.generated)b=(AI.ready()?bt('ending-ai','',icon('bolt',17)+' Generate Sofia’s review'):'<p class="muted">Connect below, then select Generate Sofia’s review. Your decisions stay locked.</p>')+b
@@ -117,18 +150,24 @@ function modal(k,id=''){
  else if(k==='team'){t='Team trust';b=bt('room','',icon('chat')+' Team room')+Culture.view(s,id)}
  else if(k==='room'){t='Team room';b=Room.view(s)}
  else if(k==='interruption'){t='Incoming call';b=Flow.incoming(s,id);Flow.cue('message');Flow.say(id,s.alerts.find(a=>a.k===id)?.text)}
- else if(k==='coach'){t='Your mentor';b=s.independent&&s.phase!=='done'?item('Independent run','Rae will debrief with you after your Friday decision. Until then, rely on your team and the evidence you find.')+bt('dismiss','','Got it'):Director.coaching(s)}
- else if(k==='settings'){
+ else if(k==='coach'){t='Your mentor';b=s.independent&&s.phase!=='done'?item('Independent run','Rae will debrief with you after your Friday decision. Until then, rely on your team and the evidence you find.')+bt('dismiss','','Got it'):(guidedCareer()?Tutorial.controls(s):'')+Director.coaching(s)}
+ else if(k==='save-conflict'){
+  t='A newer career is saved in another tab'
+  b='<p>This tab has stopped saving so it cannot overwrite your newer progress. Download this tab’s work if you want to keep it, then load the latest career.</p><div class="row wrap">'+bt('save-current','','Download this tab','btn alt')+bt('save-latest','','Load latest career')+'</div>'
+ }else if(k==='save-recovery'){
+  t='Your saved career needs recovery'
+  b='<p>The saved data could not be read safely, and no valid backup was found. It has been kept intact. Download it before starting a new career if you want to retain a copy.</p><div class="row wrap">'+bt('save-original','','Download saved data','btn alt')+bt('save-new','','Start a new career')+'</div>'
+ }else if(k==='settings'){
   t='Settings'
-  b=bt('ai','',icon('bolt')+' Local AI · '+AI.label(),'btn alt')+(screen==='game'&&!parked&&!originalWeek?bt('team','',icon('users')+' Team trust','btn ghost')+bt('studio','',icon('book')+' Case Studio','btn ghost'):'')+'<div class="spread"><b>Character voices</b>'+bt('voice','',options.voice===false?'Off':'On','btn alt')+'</div><div class="spread"><b>Sound effects</b>'+bt('effects','',options.effects===false?'Off':'On','btn alt')+'</div><div class="spread"><b>Sol Bay FM</b>'+bt('sound','',radio.on?'On':'Off','btn alt')+'</div><div class="spread"><b>Reduced motion</b>'+bt('reduce','',options.reduce?'On':'Off','btn alt')+'</div>'+
+  b=bt('ai','',icon('bolt')+' Local AI · '+AI.label(),'btn alt')+(careerUI()?bt('player','',icon('heart')+' Player status','btn alt'):'')+(screen==='game'&&!parked&&!originalWeek?bt('team','',icon('users')+' Team trust','btn ghost'):'')+'<div class="spread"><b>Character voices</b>'+bt('voice','',options.voice===false?'Off':'On','btn alt')+'</div><div class="spread"><b>Sound effects</b>'+bt('effects','',options.effects===false?'Off':'On','btn alt')+'</div><div class="spread"><b>Sol Bay FM</b>'+bt('sound','',radio.on?'On':'Off','btn alt')+'</div><div class="spread"><b>Reduced motion</b>'+bt('reduce','',options.reduce?'On':'Off','btn alt')+'</div>'+
   (document.fullscreenEnabled?bt('full','',icon('full')+(document.fullscreenElement?'Exit full screen':'Full screen'),'btn ghost'):'')+bt('help','',icon('book')+' How to play','btn ghost')+
   (parked||originalWeek?bt('menu','',icon('back')+(originalWeek?' Back to original review':' Exit practice'),'btn alt'):s.started?(screen!=='menu'?bt('menu','',icon('home')+' Main menu','btn alt'):'')+bt('restart','',icon('refresh')+' Restart level','btn ghost'):'')+
-  '<p class="muted">'+(parked||originalWeek?'Practice is temporary. Your career is safe.':failed?'This browser has blocked local saving. Keep the game open.':'Progress saves in this browser. Clearing site data will remove your save.')+'</p>'
+  '<p class="muted">'+(parked||originalWeek?'Practice is temporary. Your career is safe.':saveConflict?'Saving is paused because another tab has newer progress.':failed?'Local saving is unavailable. Keep the game open.':saveNotice||'Progress saves in this browser. A last-good backup is kept locally. Clearing site data will remove your saves.')+'</p>'+(!parked&&!originalWeek?bt('save-current','','Download career backup','btn ghost'):'')
  }else if(k==='help'){
  t='How to play'
- b=item('Take the phone','Try the checkout. Check the wallet and bank before telling anyone to pay again.')+item('Work the floor','From HQ, call a teammate and choose Start voice. Pause to send. Use My turn to interrupt or Stop mic to switch to typing. Each reply costs five game minutes. Enable AI for generated dialogue.')+item('Run the week','Trace the money, then open Sprint. Give the team three jobs. Settle the schedule and the forecast at noon. Run the door on Friday.')+item('Friday review','See how your instructions played out at Mirage. Open Sofia’s review and select Why? for the decisions behind it. Try Friday again without changing your career.')+item('Need help?','Ask AI drafts work for you to review. Your mentor offers hints in coached play. Voice, sound and motion controls are in Settings.')+bt('dismiss','','Got it')
+ b=bt('prologue','',icon('book')+' Read the prologue','btn alt')+item('Take the phone','Try the checkout. Check the wallet and bank before telling anyone to pay again.')+item('Work the floor','From HQ, call a teammate and choose Start voice. Pause to send. Use My turn to interrupt or Stop mic to switch to typing. Each reply costs five game minutes. Enable AI for generated dialogue.')+item('Run the week','Trace the money, then open Sprint. Give the team three jobs. Settle the schedule and the forecast at noon. Run the door on Friday.')+item('Friday review','See how your instructions played out at Mirage. Open Sofia’s review and select Why? for the decisions behind it. Try Friday again without changing your career.')+item('Need help?','Ask AI drafts work for you to review. Your mentor offers hints in coached play. Voice, sound and motion controls are in Settings.')+bt('dismiss','','Got it')
  }else if(k==='restart'){
- t='Restart Level 1?';b='<p>Your current progress and review will be replaced. The next week brings a different issue. Case Studio stays intact.</p><label class="row"><input id="solo-run" type="checkbox" '+(s.independent?'checked':'')+'> Run without coaching</label><label class="row"><input id="carry" type="checkbox" checked> Keep a little of the team’s trust in the next case</label><div class="row wrap">'+bt('confirmRestart','','Start new case')+bt('dismiss','','Keep this one','btn alt')+'</div>'
+ t='Restart Level 1?';b='<p>Your current progress and review will be replaced. The next week brings a different issue.</p><label class="row"><input id="solo-run" type="checkbox" '+(s.independent?'checked':'')+'> Run without coaching</label><label class="row"><input id="carry" type="checkbox" checked> Keep a little of the team’s trust in the next case</label><div class="row wrap">'+bt('confirmRestart','','Start new case')+bt('dismiss','','Keep this one','btn alt')+'</div>'
  }else if(k==='objective'){
  t='Your assignment'
  b=item('Noon · Sofia Reyes','Explain the situation and propose three priorities for your first week. Be ready to explain your trade-offs.')+item('What you’re being evaluated on','Understanding users, checking evidence, setting direction, leading delivery, aligning people and measuring the result. Missing a hint won’t lock you out.')+item('Current commitments',vipStatus())+item('Time left',s.phase==='play'?(720-s.min)+' minutes for research. At noon you can still prepare your brief.':'The morning is over. Your submitted brief is locked.')+bt('dismiss','','Got it')
@@ -141,24 +180,48 @@ function modal(k,id=''){
 }
 function render(reset=false){
  const scroll=root.querySelector('.pane')?.scrollTop||0,chatScroll=root.querySelector('.cc-scroll')?.scrollTop||0
+ const active=document.activeElement,focused=active&&root.contains?.(active)?{id:active.id,action:active.dataset?.a,item:active.dataset?.id||'',label:active.getAttribute?.('aria-label')}:null
  document.body.classList.toggle('still',!!options.reduce)
- if(screen==='game'){Room.sync(s);Director.handleAlerts(s);Culture.sync(s)}
+ if(screen==='game'){Room.sync(s);Director.handleAlerts(s);Culture.sync(s);if(careerUI())Player.sync(s);if(guidedCareer())Tutorial.observe(s)}
  root.innerHTML=screen==='menu'?menu():screen==='studio'?studio():game()
+ if(focused){
+  const candidates=root.querySelectorAll?.('button[data-a],input,textarea,select,a,summary')||[]
+  const next=Array.from(candidates).find(el=>!el.disabled&&(focused.id?el.id===focused.id:focused.action?el.dataset.a===focused.action&&(el.dataset.id||'')===focused.item:focused.label&&el.getAttribute('aria-label')===focused.label))
+  if(next)next.focus({preventScroll:true})
+  else{const target=root.querySelector('[aria-label="Interpreted action"]')||root.querySelector('h1')||root.querySelector('main h2')||root.querySelector('main');if(target){if(target.tagName!=='SELECT')target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}}
+ }
  Mic.sync()
  Flow.sync(s,screen,options)
  OfficeLife.sync(s,screen==='game'&&s.page==='hub'&&s.phase==='play'&&!s.office?.briefing,options)
  if(!reset){let el=root.querySelector('.pane');if(el)el.scrollTop=scroll;el=root.querySelector('.cc-scroll');if(el)el.scrollTop=chatScroll}
+ if(guidedCareer())Tutorial.highlight(s)
  save()
+ if(!dialog.open){const problem=persistenceProblem();if(problem&&!AI.busy)modal(problem)}
  if(screen==='game'&&!dialog.open&&!AI.busy)Director.nextAlert(s)
 }
 window.G={say:Flow.say,cue:Flow.cue,go,save,render,gain,spend,record,toast,icon,face,esc,time,modal,bond:k=>Director.bond(s,k),relate:(...args)=>Director.relate(s,...args)}
 function launch(){
+ const legacy=s.started
  Debrief.reset();s.started=true;screen='game'
  if(s.phase!=='play')s.page='plan'
  else if(s.intro<3){s.intro=3;s.page='incident';Flow.cue('message')}
+ if(guidedCareer())Tutorial.start(s,{legacy})
+ if(s.phase==='play'&&!s.prologueSeen&&!parked&&!originalWeek)modal('prologue')
  if(failed)toast('Local saving unavailable. Keep this tab open.')
 }
 function action(a,id){
+ if(a==='dismiss'&&dialogKey.startsWith('save-')){dialog.close();return false}
+ if(a==='save-current'||a==='save-original'){
+  downloadSave(a==='save-original'?careerStore.original:JSON.stringify(s,null,2),a==='save-original'?'Launch-City-original-save.json':undefined)
+  if(persistenceProblem())modal(persistenceProblem());return false
+ }
+ if(a==='save-latest'){
+  Mic.leave();Flow.hush();saveConflict=false;s=read();parked=null;originalWeek=null;Debrief.reset();screen='menu';dialog.close();return
+ }
+ if(a==='save-new'){
+  if(!careerStore.replaceDamaged()){modal(careerStore.status==='conflict'?'save-conflict':'save-recovery');return false}
+  s=fresh();saveNotice='Your previous saved data is preserved separately.';launch();return
+ }
  if(a==='voice'||a==='effects'){
    options[a]=options[a]===false
    if(a==='voice')Flow.voiceToggle()
@@ -194,6 +257,14 @@ function action(a,id){
  if(a==='rewind-open'&&s.phase==='done'){Flow.hush();Rewind.open(s);return false}
  if(a.startsWith('ending-')&&s.phase==='done')return Debrief.act(a,id,s)
  if(a==='dismiss'){if(dialogKey==='interruption')Flow.hush();if(screen==='game')Director.nextAlert(s);return false}
+ if(a==='prologue-start'&&screen==='game'&&s.phase==='play'){
+  if(guidedCareer()&&s.tutorial?.status==='active'&&!s.tutorial.welcome)return Tutorial.act('tutorial-begin','',s)
+  return
+ }
+ if(a==='player'){if(careerUI()){modal('player');save()}return false}
+ if(a.startsWith('player-'))return careerUI()?Player.act(a,id,s):false
+ if(a.startsWith('tutorial-'))return guidedCareer()?Tutorial.act(a,id,s):false
+ if(a.startsWith('city-'))return City.act(a,id,s)
  if(a.startsWith('office-'))return Office.act(a,id,s)
  if(a.startsWith('incident-')&&s.phase==='play')return Incident.act(a,id,s)
  if(a.startsWith('trace-')||a==='call')return Flow.act(s,a,id)
@@ -208,24 +279,24 @@ function action(a,id){
  if(a==='studio'){fromStudio=screen;screen='studio';G.customCaseID=id;return}
  if(a==='studio-back'){screen=fromStudio;return}
  if(a.startsWith('studio-'))return Studio.act(a,id,s)
- if(['settings','help','restart','objective','meetAsk','team','ai','coach'].includes(a)){modal(a,id);return false}
+ if(['settings','help','prologue','restart','objective','meetAsk','team','ai','coach'].includes(a)){modal(a,id);save();return false}
  if(a==='menu'){screen='menu';return}
  if(a==='start'){launch();return}
- if(a==='confirmRestart'){const old=s;s=fresh(old.variant?0:1);s.studio=old.studio;s.lastReport=old.phase==='done'?{variant:old.variant,independent:old.independent,ending:old.weekHandoff,scores:Plan.report(old).scores.map(r=>r.n)}:old.lastReport
+ if(a==='confirmRestart'){const old=s;s=fresh(old.variant?0:1);s.studio=old.studio;s.playerProgress=Player.carry(old);s.lastReport=old.phase==='done'?{variant:old.variant,independent:old.independent,ending:old.weekHandoff,scores:Plan.report(old).scores.map(r=>r.n)}:old.lastReport
  s.independent=document.getElementById('solo-run')?.checked??!!old.independent;
  if(document.getElementById('carry')?.checked){s.relations=Director.carry(old);s.culture=Culture.carry(old)}launch();return}
  if(a.startsWith('chat-'))return Chat.act(a,id,s)
  if(a.startsWith('plan-'))return Plan.act(a,id,s)
  if(a.startsWith('desk-'))return Desk.act(a,id,s)
  if(a==='go'||a==='nav'){
- if(a==='nav'){if(id==='chat')s.contact='';if(id==='desk')s.tool='';if(id==='log')s.tab=0}
+ if(a==='nav'){if(id==='map')City.init(s).scene='';if(id==='chat')s.contact='';if(id==='desk')s.tool='';if(id==='log')s.tab=0}
  if(id==='log')s.tab=0
  go(id)
  }else if(a==='tool'){s.tool=id;go('desk')}
  else if(a==='contact'){s.contact=id;go('chat')}
  else if(a==='return'){go(s.from||'hub')}
  else if(a==='tab')s.tab=Number(id)
- else if(a==='spot')s.spot=id
+ else if(a==='spot')return City.act('city-select',id,s)
  else if(a==='meet'){
  const [title,cost,k,,answer,key,clue]=meetings[id]
  if(s.meetings[id]||!spend(cost,title,answer(s)))return false
@@ -236,6 +307,7 @@ function action(a,id){
 document.addEventListener('click',e=>{
  let b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
  let {a,id=''}=b.dataset
+ if(!a.startsWith('save-')&&!(a==='dismiss'&&dialogKey.startsWith('save-'))&&!writable())return
  if(a.startsWith('mic-')){Mic.act(a,b);return}
  if(AI.busy){
   if(Mic.waiting()&&a==='go'&&id==='hub'){Mic.leave();go('hub');render(true)}
@@ -251,7 +323,7 @@ document.addEventListener('click',e=>{
  if(result!==false)render(old!==s.page+'-'+s.tool+'-'+s.contact+'-'+s.phase+'-'+screen||a==='nav'||a==='tab'||a==='ending-tab'||a==='ending-ai'||a==='quick-start')
  }finally{onTurn=false;if(sessionToast.length)toast(sessionToast.join(' • '))}
 })
-dialog.addEventListener('close',()=>{Mic.sync();if(!dialog.open&&!AI.busy&&screen==='game')Director.nextAlert(s)})
+dialog.addEventListener('close',()=>{Mic.sync();if(!dialog.open&&!AI.busy&&screen==='game'&&!persistenceProblem())Director.nextAlert(s)})
 dialog.addEventListener('click',e=>{if(e.target===dialog){Mic.leave();dialog.close()}})
 dialog.addEventListener('cancel',e=>{if(Mic.active()){e.preventDefault();Mic.leave()}})
 document.addEventListener('input',e=>{if(e.target.dataset?.room&&s.roomDraft){s.roomDraft[e.target.dataset.room]=e.target.value;save()}if(e.target.id==='mentorAsk'){s.askDraft=e.target.value;save()}if(e.target.id==='fieldnotes'){s.notes=e.target.value;save()}})
@@ -263,5 +335,17 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&screen==='menu'){e.preventDefault();launch();render(true)}
  else if(screen==='game'&&s.phase==='play'&&/^[1-7]$/.test(e.key)){action('nav',nav[Number(e.key)-1][0]);render(true)}
 })
+// Capture stale-tab edits before feature listeners can mutate the career.
+for(const type of ['input','change','drop','keydown'])document.addEventListener(type,e=>{
+ if(e.target.closest?.('[data-a^="save-"]'))return
+ if(dialog.open&&dialogKey.startsWith('save-')&&dialog.contains?.(e.target))return
+ if(!persistenceProblem())return
+ e.preventDefault();e.stopImmediatePropagation();writable()
+},{capture:true})
+window.addEventListener('storage',e=>{
+ if(e.key!==KEY||parked||originalWeek)return
+ if(persistenceProblem()&&!AI.busy)modal(persistenceProblem())
+})
 render()
+if(saveNotice)toast(saveNotice)
 })()
