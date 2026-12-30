@@ -20,17 +20,26 @@ function fresh(k,channel='call',alert=true){
     const s=state(),msgs=s.chat.threads[k]
     return {s,row:msgs.at(-2),reply:msgs.at(-1),item:s.alerts?.find(a=>a.k===k)}
   }
-  return {...h,say}
+  function confirm(choice){
+    const item=state().alerts.find(a=>a.k===k&&!['answered','repaired'].includes(a.state)),key=item.k+':'+item.time+':'+item.due
+    click('dir-pick',key+'|'+choice);click('dir-confirm',key)
+    const s=state(),msgs=s.chat.threads[k]
+    return {s,row:msgs.findLast(m=>m.mine&&m.alertDecision),reply:msgs.findLast(m=>!m.mine&&m.channel==='request'),item:s.alerts.find(a=>a.k===k)}
+  }
+  return {...h,say,confirm}
 }
 for(const channel of ['call','message']){
   const scores=[]
   for(const q of ["Don't try again until we check their order.","We shouldn't try again until we check their order.",'Before they try again, verify the order.']){
     const h=fresh('camila',channel),start=state().min
-    const {row,reply,item,s}=h.say(q)
-    assert.equal(item.state,'answered',q)
-    assert.equal(row.assignment.action,'verify')
+    const proposed=h.say(q)
+    assert.equal(proposed.item.state,'waiting',q)
+    assert(proposed.row.clarify&&proposed.reply.clarify)
+    assert(!proposed.s.met.camila)
+    const {row,reply,item,s}=h.confirm('verify')
+    assert.equal(item.state,'answered')
+    assert.equal(row.alertDecision.choice,'verify')
     assert.match(reply.actionLabel,/Hold retry/)
-    assert.match(reply.text,/hold/)
     assert.equal(s.min,start+5)
     assert.equal(s.relations.camila.score,1)
     assert(!s.ev.customer)
@@ -48,20 +57,26 @@ for(const channel of ['call','message']){
     h.click('chat-edit-last','marcus')
     assert.equal(state().chat.drafts.marcus,q)
     const n=h.say('Leave the forecast alone. Those are app events, not settled orders.')
-    assert.equal(n.item.state,'answered')
-    assert.equal(n.row.assignment.action,'keep')
-    assert.match(n.reply.actionLabel,/on hold/)
-    assert.equal(n.s.min,start.min+5)
-    assert.equal(n.s.relations.marcus.score,1)
+    assert.equal(n.item.state,'waiting')
+    assert(n.reply.clarify)
+    const confirmed=h.confirm('keep')
+    assert.equal(confirmed.item.state,'answered')
+    assert.equal(confirmed.row.alertDecision.choice,'keep')
+    assert.match(confirmed.reply.actionLabel,/Hold the forecast/)
+    assert.equal(confirmed.s.min,start.min+5)
+    assert.equal(confirmed.s.relations.marcus.score,1)
   }
   {
     const h=fresh('marcus',channel)
     const n=h.say("The forecast is wrong. Just use the dashboard and don't bother checking.")
-    assert.equal(n.item.state,'unsafe')
-    assert.equal(n.row.assignment.action,'guess')
-    assert.match(n.reply.actionLabel,/Blocked/)
-    assert.equal(n.s.relations.marcus.score,-1)
-    assert.equal(h.say("Don't use the dashboard. Check Finance.").item.state,'repaired')
+    assert.equal(n.item.state,'waiting')
+    assert(n.reply.clarify)
+    const bad=h.confirm('guess')
+    assert.equal(bad.item.state,'unsafe')
+    assert.equal(bad.row.alertDecision.choice,'guess')
+    assert.equal(bad.s.relations.marcus.score,-1)
+    assert.equal(h.say("Don't use the dashboard. Check Finance.").item.state,'unsafe')
+    assert.equal(h.confirm('keep').item.state,'repaired')
   }
 }
 for(const [k,q,answer] of [

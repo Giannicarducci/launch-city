@@ -192,7 +192,7 @@ function present({wrong='',reload=false}={}){
  for(const k of brief)pick(k,(x.cause+Number(k===wrong))%3)
  if(state().independent){
    g.input({},'   Short.    ','story-note')
-   blocked('submit')
+   assert(has('story-submit'),'optional rationale is not a word-count gate')
  }
  g.input({},rationale,'story-note')
  if(reload)resume()

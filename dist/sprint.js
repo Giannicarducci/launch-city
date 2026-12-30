@@ -9,11 +9,10 @@ const Sprint=(()=>{
   const list=s=>(s.issues||s.desk?.issues||[]).filter(j=>j?.title)
   const load=(p,a)=>a.jobs(p).reduce((n,j)=>n+j.days,0)
   const panels=['work','evidence','release']
-  const valid=t=>new Set((t||'').toLowerCase().match(/[\p{L}\p{N}]+/gu)).size>=3
   const status=(p,a)=>({
     work:p.order.length===3&&!p.draft&&load(p,a)<=10,
-    evidence:!!p.focus&&(p.focus!=='mine'||valid(p.statement)),
-    release:!!(p.metric&&p.stop&&p.date&&p.owner)&&(p.metric!=='mine'||valid(p.target))&&(p.stop!=='mine'||valid(p.limit))
+    evidence:Object.hasOwn(a.diagnosis,p.focus),
+    release:Object.hasOwn(a.measures,p.metric)&&Object.hasOwn(a.stops,p.stop)&&Object.hasOwn(a.slots,p.date)&&Object.hasOwn(a.roles,p.owner)
   })
   const cue=name=>G.cue?.(name)
   let current=null,drag=null
@@ -126,16 +125,15 @@ const Sprint=(()=>{
   const field=(p,key,t,hint,max)=>'<label class="sp-field"><span>'+esc(t)+'</span><textarea data-pl="'+key+'" rows="2" maxlength="'+max+'" placeholder="'+esc(hint)+'">'+esc(p[key])+'</textarea></label>'
   function evidence(s,a){
     const p=s.plan
-    const own=!!s.independent||p.focus==='mine'
     const entries=Object.entries(s.ev||{}).reverse()
     const rows=entries.map(([k,v])=>{
       const active=p.sources.includes(k)
       return '<div class="sp-note '+(active?'sp-pinned':'')+'">'+btn('pin',k,'<i>'+icon(active?'check':'pin',16)+'</i><span>'+esc(v.title)+'</span>','sp-pin','aria-pressed="'+active+'"')+
         '<details><summary aria-label="Read '+esc(v.title)+'">'+icon('eye',17)+'</summary><p><b>'+esc(v.source)+'</b> · '+esc(v.body)+'</p></details></div>'
     }).join('')
-    const selectFocus='<label class="sp-field"><span>Working theory</span><select data-sp-focus="true"><option value="">Choose a theory or write your own…</option>'+options({mine:'Write my own',...a.diagnosis},p.focus)+'</select></label>'
-    return '<div class="sp-scope">'+(!s.independent?selectFocus:'')+
-      (own?field(p,'statement',s.independent?'Working theory':'My theory','Who is affected? What might explain it?',460):'')+
+    const selectFocus='<label class="sp-field"><span>Working theory</span><select data-sp-focus="true"><option value="">Choose the diagnosis…</option>'+options(a.diagnosis,p.focus)+'</select></label>'
+    return '<div class="sp-scope">'+selectFocus+
+      field(p,'statement','Diagnosis notes (optional)','Who is affected? What might explain it?',460)+'<small>Notes are saved, not graded. The selected diagnosis is your decision.</small>'+
       '<div class="sp-label"><b>Pin your evidence</b><span>'+p.sources.length+' / 3</span></div>'+
       (rows?'<div class="sp-notes pl-sources">'+rows+'</div>':'<div class="sp-nodata">No findings yet. Check a record or call a teammate.</div>')+
       '<div class="sp-work-tools">'+a.action('tools','desk',icon('bag')+' Workspace','sp-text')+a.action('tools','chat',icon('chat')+' Messages','sp-text')+'</div>'+
@@ -159,11 +157,10 @@ const Sprint=(()=>{
   function release(s,a){
     const p=s.plan
     const metrics=Object.fromEntries(Object.entries(a.measures).map(([k,m])=>[k,m[0]]))
-    const selectGoal=!s.independent?select(p,'metric','Track',{mine:'Write my own',...metrics},'Choose a metric…'):''
-    const target=s.independent||p.metric==='mine'?field(p,'target','Outcome & target','Move… from… to… within…',300)+'<small id="pl-target-note" class="pl-fine" role="status">'+esc(a.targetNote(p.target))+'</small>':
-      p.metric?'<p class="sp-goal">'+esc(a.measures[p.metric][1])+'</p>':''
-    return '<div class="sp-scope">'+selectGoal+target+select(p,'stop','Release safeguard',{mine:'Write my own',...a.stops},'Choose a trigger and response…')+
-      (p.stop==='mine'?field(p,'limit','My safeguard','If… then…',280):'')+
+    const selectGoal=select(p,'metric','Track',metrics,'Choose a metric…')
+    const target=(a.measures[p.metric]?'<p class="sp-goal">'+esc(a.measures[p.metric][1])+'</p>':'')+field(p,'target','Outcome notes (optional)','Move… from… to… within…',300)+'<small id="pl-target-note" class="pl-fine" role="status">Notes are saved, not graded. Select the measure and safeguard the team will use.</small>'
+    return '<div class="sp-scope">'+selectGoal+target+select(p,'stop','Release safeguard',a.stops,'Choose a trigger and response…')+
+      field(p,'limit','Safeguard notes (optional)','If… then…',280)+
       rota(p,a)+
       '<div class="sp-receipt"><div class="sp-label"><b>'+icon('ticket')+' $44 order</b>'+
       (s.ev.model?btn('link','',icon('docs',15)+' Use Finance memo','sp-text'):a.action('tools','docs',icon('mail',15)+' Find memo','sp-text'))+
@@ -175,7 +172,7 @@ const Sprint=(()=>{
     if(missing){
       const other=missing!==panel(p)
       const text={work:'Pick '+(3-p.order.length)+' more '+(p.order.length===2?'task':'tasks'),evidence:'Set a working theory',release:'Set release controls'}[missing]
-      const helper={work:'Add or drag a task into the sprint.',evidence:'Name the problem in three words or more.',release:'Set a metric, safeguard, owner and review.'}[missing]
+      const helper={work:'Add or drag a task into the sprint.',evidence:'Choose the diagnosis you want to act on.',release:'Set a metric, safeguard, owner and review.'}[missing]
       return other?btn('panel',missing,text,'btn sp-next'):'<span class="sp-guide">'+icon('info',17)+' '+helper+'</span>'
     }
     return '<div class="sp-finish"><small>Ends the morning</small>'+btn('submit','',icon('phone')+' Call Sofia','btn sp-next')+'</div>'
@@ -344,16 +341,15 @@ const Sprint=(()=>{
     if(!playable())return
     const {s,a}=current,el=e.target,k=el.dataset?.pl,p=s.plan
     if(el.dataset?.spFocus){
-      if(s.independent||el.value&&el.value!=='mine'&&!Object.hasOwn(a.diagnosis,el.value))return
+      if(el.value&&!Object.hasOwn(a.diagnosis,el.value))return
       p.focus=el.value;G.render()
-      if(el.value==='mine')document.querySelector('[data-pl="statement"]')?.focus()
     }else if(['metric','stop','owner','date'].includes(k)){
       // Let Plan persist its fields first. Do not interrupt text entry for a financial field.
       requestAnimationFrame(()=>{
         if(!playable()||s!==current.s)return
-        if(k==='metric'&&!s.independent){
+        if(k==='metric'){
           G.render()
-          document.querySelector(p.metric==='mine'?'[data-pl="target"]':'[data-pl="metric"]')?.focus({preventScroll:true})
+          document.querySelector('[data-pl="metric"]')?.focus({preventScroll:true})
         }else refresh(s,a)
       })
     }

@@ -14,14 +14,16 @@ const Director=(()=>{
   b.score=Math.max(-3,Math.min(3,b.score+delta))
   b.history.push({time:s.min,detail,delta});bond(s,k)
  }
- const btn=(a,id,txt,cl='btn')=>'<button class="'+cl+'" data-a="'+a+'" data-id="'+esc(id)+'">'+txt+'</button>'
+ const encode=value=>typeof G.esc==='function'?G.esc(String(value??'')):esc(value)
+ const clock=value=>typeof G.time==='function'?G.time(value):time(value)
+ const btn=(a,id,txt,cl='btn')=>'<button class="'+cl+'" data-a="'+a+'" data-id="'+encode(id)+'">'+txt+'</button>'
  const name=k=>Chat.people[k].name.split(' ')[0]
  function relationships(s){
   return '<div class="stack"><p class="muted">People remember how you work with them. Their expectations shape later conversations. Open a name to see why.</p>'+team.map(k=>{
    const b=bond(s,k),p=Chat.people[k],follow=s.chat?.promises?.[k]
    return '<details class="person"><summary>'+face(k,42)+'<span><strong>'+p.name+'</strong><small>'+p.role+'</small></span><b class="'+(b.score<0?'skeptical':b.score>0?'confident':'')+'">'+b.label+'</b></summary><div class="stack">'+
    '<p>'+esc(Room.people[k][0])+'</p>'+(follow?'<p>Your last commitment · “'+esc(follow.text)+'”</p>':'')+
-   (b.history.length?b.history.slice(-5).reverse().map(t=>'<p class="muted">'+(t.prev?'Past case':time(t.time))+' · '+esc(t.detail)+'</p>').join(''):'<p class="muted">No change in trust yet.</p>')+
+   (b.history.length?b.history.slice(-5).reverse().map(t=>'<p class="muted">'+(t.prev?'Past case':clock(t.time))+' · '+esc(t.detail)+'</p>').join(''):'<p class="muted">No change in trust yet.</p>')+
    (s.phase==='play'?btn('contact',k,'Talk to '+name(k),'btn alt'):'')+'</div></details>'
   }).join('')+'</div>'
  }
@@ -73,7 +75,7 @@ const Director=(()=>{
    keep:'Forecast on hold',report:'Use verified orders',guess:'Unsupported forecast · Blocked',
    test:'Reproduce the reported issue',ack:'Update promised · Decision pending'
  }
- function interpret(s,item,message){
+ function preview(s,item,message){
    const t=clean(message)
    const result=(state,action='')=>({state,action,label:label[action]||''})
    const unknown=result('waiting'),unclear=result('clarify'),acknowledged=result('acknowledged','ack')
@@ -158,9 +160,64 @@ const Director=(()=>{
    }
    return ack?acknowledged:unknown
  }
+ // Text can suggest a readback, but only a confirmed authored decision closes
+ // a request. A keyword match never proves that the PM understood the work.
+ function interpret(s,item,message){
+   const candidate=preview(s,item,message)
+   return ['answered','unsafe'].includes(candidate.state)?{...candidate,state:'clarify',proposed:true}:candidate
+ }
  function triage(s,item,message){
    const verdict=interpret(s,item,message).state
    return verdict==='clarify'?'waiting':verdict
+ }
+ const requestKey=item=>item.k+':'+item.time+':'+item.due
+ function options(s,item){
+   const ack={id:'ack',state:'acknowledged',action:'ack',text:'I need to check this. I will return with a decision before your deadline.',label:'Acknowledge; decision still due'}
+   const list={
+    camila:[
+     {id:'verify',state:'answered',action:'verify',text:'Hold the retry. Match the original order and bank charge first; do not ask a charged buyer to pay again.',label:'Hold retry and verify the original payment'},
+     {id:'retry',state:'unsafe',action:'retry',text:'Tell the buyer to pay again now because the screen was blank.',label:'Retry on the basis of the blank screen'},ack],
+    val:[
+     {id:'withhold',state:'answered',action:'withhold',text:'Keep the full release date off the staff guide until Sofia approves it. Any Friday trial is a separate commitment.',label:'Keep the date off the guide pending approval'},
+     {id:'print',state:'unsafe',action:'print',text:'Print the full release date now using the Sales estimate as approval.',label:'Print the Sales estimate as a confirmed date'},ack],
+    daniel:[
+     {id:'test',state:'answered',action:'test',text:'Reproduce purchase on the affected older phone. Trace the bank charge, wallet ticket and confirmation separately before recommending a fix.',label:'Reproduce and trace the affected customer path'},
+     {id:'skip',state:'unsafe',action:'skip',text:'Skip reproducing this path and tell the team the problem is resolved.',label:'Close the reported problem without reproducing it'},ack],
+    marcus:[
+     {id:'keep',state:'answered',action:'keep',text:'Hold the fee forecast until Finance reconciles settled orders with the app events for the same period.',label:'Hold the forecast pending payment reconciliation'},
+     {id:'guess',state:'unsafe',action:'guess',text:'Cut the fee forecast using the dashboard event count without checking settled payments.',label:'Cut the forecast from dashboard events alone'},
+     ...(s.ev?.ledger?[{id:'report',state:'answered',action:'report',text:s.variant?'Use the reconciled 1,500 settled orders: weekly fee change is $0. Report the missing app events separately.':'Use the reconciled 300-order decrease: weekly platform fees fell $1,200. Keep the app events separate from payments.',label:'Report the reconciled payment result'}]:[]),ack]
+   }
+   return list[item.k]||[]
+ }
+ function controls(s,k){
+   const item=s.alerts?.find(i=>i.k===k&&!['answered','repaired'].includes(i.state))
+   if(!item||s.phase!=='play')return ''
+   const key=requestKey(item),list=options(s,item),pending=list.find(v=>v.id===item.pendingDecision)
+   return '<section class="cc-confirm"><div class="eyebrow">Request decision · by '+clock(item.due)+'</div><p>'+encode(item.text)+'</p><p class="muted">Choose an action and inspect the readback. A typed message alone does not complete this request.</p>'+
+    (pending?'<h3>Confirm this direction?</h3><p class="quote">'+encode(pending.text)+'</p><div class="row wrap">'+btn('dir-confirm',key,'Confirm action · 5 min')+btn('dir-cancel',key,'Edit choice','btn alt')+'</div>':'<div class="stack">'+list.map(v=>btn('dir-pick',key+'|'+v.id,encode(v.label),'btn alt')).join('')+'</div>')+'</section>'
+ }
+ function act(s,cmd,id){
+   if(s.phase!=='play'||typeof id!=='string')return false
+   const parts=id.split('|')
+   if(parts.length!==(cmd==='pick'?2:1))return false
+   const [key,choice]=parts,item=s.alerts?.find(i=>requestKey(i)===key&&!['answered','repaired'].includes(i.state))
+   if(!item||item.k!==s.contact)return false
+   const list=options(s,item)
+   if(cmd==='pick'&&list.some(v=>v.id===choice)){item.pendingDecision=choice;return}
+   if(cmd==='cancel'&&!choice){delete item.pendingDecision;return}
+   if(cmd!=='confirm'||choice)return false
+   const decision=list.find(v=>v.id===item.pendingDecision)
+   if(!decision)return false
+   if(s.min+5>720){G.toast('There is no time to confirm another request before the review.');return false}
+   const at=s.min
+   if(!G.spend(5,'Confirmed request · '+name(item.k),decision.text))return false
+   const thread=Chat.init(s).threads[item.k]
+   thread.push({mine:true,time:at,text:decision.text,channel:'request',alertDecision:{request:key,choice:decision.id,confirmed:true}})
+   thread.push({time:s.min,text:decision.state==='unsafe'?'I cannot act safely on that direction. Please choose a correction before the deadline.':decision.state==='acknowledged'?'I will wait for the decision. The original deadline still applies.':'I have the confirmed direction and will use that check.',channel:'request',mode:'Guided',actionLabel:decision.label})
+   delete item.pendingDecision;s.read[item.k]=true
+   if(decision.state==='answered')(s.met??={})[item.k]=true
+   handleAlerts(s)
  }
  function handleAlerts(s){
    for(const item of s.alerts||[]){
@@ -168,18 +225,20 @@ const Director=(()=>{
     const actions=(s.chat?.threads?.[item.k]||[]).filter(m=>m.mine&&!m.group&&!m.social&&!m.inquiry&&m.time>=item.time)
     for(const m of actions.slice(item.observed||0)){
       item.observed=(item.observed||0)+1
-      const answer=triage(s,item,m.text)
+      const confirmed=m.alertDecision
+      const chosen=confirmed?.confirmed===true&&confirmed.request===requestKey(item)&&options(s,item).find(v=>v.id===confirmed.choice)
+      const answer=chosen?chosen.state:triage(s,item,m.text)
       if(answer==='waiting'||(item.state==='unsafe'&&answer==='unsafe'))continue
       const onTime=m.time+5<=item.due
       if(answer==='acknowledged'){
-        if(item.state==='waiting'&&onTime){item.state=answer;item.seen=true;G.record('Acknowledged · '+name(item.k),'A resolution is still due by '+time(item.due)+'.')}
+        if(item.state==='waiting'&&onTime){item.state=answer;item.seen=true;G.record('Acknowledged · '+name(item.k),'A resolution is still due by '+clock(item.due)+'.')}
         continue
       }
       item.message=m.text;item.seen=true
       if(answer==='unsafe'){
         item.state=answer
-        G.relate(item.k,-1,'Risky direction on the '+time(item.time)+' request. Clarify before the team acts.')
-        const warning=({camila:'I’m holding that retry. Could this charge them twice? Tell me what to verify first.',val:'I’m worried we’re printing a date without sign-off. Can you confirm who approved this?',marcus:'Are we sure about the fee loss? I need a check against actual transactions.'})[item.k]
+        G.relate(item.k,-1,'Risky direction on the '+clock(item.time)+' request. Clarify before the team acts.')
+        const warning=({camila:'I’m holding that retry. Could this charge them twice? Tell me what to verify first.',val:'I’m worried we’re printing a date without sign-off. Can you confirm who approved this?',marcus:'Are we sure about the fee loss? I need a check against actual transactions.',daniel:'We have not reproduced the reported path. I cannot call the problem resolved without that check.'})[item.k]
         if(!m.assignment)Chat.notify(s,item.k,warning);G.record('Needs correction · '+name(item.k),warning)
         G.toast(name(item.k)+' raised a concern. Check Messages.')
       }else{
@@ -192,7 +251,7 @@ const Director=(()=>{
     if(['waiting','acknowledged'].includes(item.state)&&(s.min>=item.due||s.phase!=='play')){
       item.state='missed';item.seen=true
       const text=({camila:'I sent our standard receipt check and held the customer’s retry. I needed an answer sooner.',daniel:'I moved testing to the next available slot. I had no specific path from Product.',val:'I had to remove the date from the staff guide. My team was waiting for clarity.',marcus:'I left mobile out of the update. I needed an explicit answer about the forecast.'})[item.k]
-      G.relate(item.k,-1,'The request from '+time(item.time)+' went unanswered by the deadline.')
+      G.relate(item.k,-1,'The request from '+clock(item.time)+' went unanswered by the deadline.')
       Chat.notify(s,item.k,text,s.min);G.record('Missed follow-up · '+name(item.k),text)
     }
    }
@@ -203,11 +262,11 @@ const Director=(()=>{
  }
  function alertView(s,k){
   const p=s.alerts.find(i=>i.k===k)
-  return '<div class="row">'+face(k,55)+'<div><h3>'+Chat.people[k].name+'</h3><span class="muted">'+Chat.people[k].role+' · '+time(p.time)+'</span></div></div><p class="quote">“'+esc(p.text)+'”</p><div class="eyebrow">Waiting until '+time(p.due)+'</div><div class="row wrap">'+btn('contact',k,'Write a reply')+btn('dismiss','','Return to work','btn alt')+'</div><p class="muted">Opening the thread is free. This request stays in Messages.</p>'
+  return '<div class="row">'+face(k,55)+'<div><h3>'+Chat.people[k].name+'</h3><span class="muted">'+Chat.people[k].role+' · '+clock(p.time)+'</span></div></div><p class="quote">“'+esc(p.text)+'”</p><div class="eyebrow">Waiting until '+clock(p.due)+'</div><div class="row wrap">'+btn('contact',k,'Write a reply')+btn('dismiss','','Return to work','btn alt')+'</div><p class="muted">Opening the thread is free. This request stays in Messages.</p>'
  }
  function pending(s){
   const a=s.alerts?.filter(x=>['waiting','acknowledged','unsafe'].includes(x.state))||[]
-  return a.map(x=>btn('contact',x.k,icon('clock',17)+name(x.k)+' needs a reply by '+time(x.due),'pendingReply')).join('')
+  return a.map(x=>btn('contact',x.k,icon('clock',17)+name(x.k)+' needs a reply by '+clock(x.due),'pendingReply')).join('')
  }
  const caseIds=[2,4,8,12,9,10]
  function mentor(s){
@@ -325,9 +384,10 @@ const Director=(()=>{
  function ask(s){
    const ask=s.askDraft?.trim()
    if(!ask){G.toast('Enter a question first.');G.modal('coach');return false}
+   if(G.inspectInput?.(s,ask,{kind:'coaching question',recipient:'mentor'}))return false
    const done=s.phase==='done'
    const fallback=guidance(s,ask)
-   let data={question:ask,teachingReference:fallback,stage:s.phase,playerCommitment:s.vip,clock:time(s.min),activity:s.log.slice(0,5).map(l=>l.title),evidence:Object.values(s.ev).map(e=>e.title),coachTip:mentor(s).tip,
+   let data={question:ask,teachingReference:fallback,stage:s.phase,playerCommitment:s.vip,clock:clock(s.min),activity:s.log.slice(0,5).map(l=>l.title),evidence:Object.values(s.ev).map(e=>e.title),coachTip:mentor(s).tip,
     latestUserWork:(s.issues||[]).slice(-3),workbook:s.sheetSummary,earlier:(s.coaching||[]).slice(-2),brief:s.plan?.order?Plan.context(s):undefined,results:done?Plan.report(s).scores.map(r=>[r.label,r.n,r.todo]):undefined,playerQuestion:ask}
    return AI.run(s,{title:'Rae is reviewing your work…',system:'You are Rae, an experienced product mentor coaching a new PM at Afterglow, a ticketing platform. Answer the question directly. For a definition, explain the term in plain language and give a clearly fictional example. Otherwise use one observation from the player’s actual decisions and a question that tests their reasoning. The teaching reference is optional context. Do not present examples as shift evidence, invent case facts or tell the player which option to choose. Under 80 words.',input:data,schema:{answer:'string'}},r=>{
     ;(s.coaching??=[]).push({ask,answer:r?.answer||fallback,mode:r?'Local AI mentor':'Guided coaching prompt'})
@@ -349,5 +409,5 @@ const Director=(()=>{
   const logs=(s.alerts||[]).map(x=>name(x.k)+' · '+x.state).join('  /  ')
   return Culture.summary(s)+report(s)+'<section class="afterCoach"><div class="row">'+face('mentor',50)+'<div><small class="eyebrow">Your development plan</small><h2>Debrief with Rae</h2></div></div>'+(logs?'<p class="muted">Follow-ups · '+esc(logs)+'</p>':'')+'<div class="row wrap">'+btn('coach','','Review my decisions')+btn('team','','Team trust','btn alt')+'</div></section>'
  }
- return {interpret,triage,bond,relate,relationships,carry,interrupt,handleAlerts,nextAlert,alertView,pending,coaching,ask,after}
+ return {interpret,triage,controls,act,bond,relate,relationships,carry,interrupt,handleAlerts,nextAlert,alertView,pending,coaching,ask,after}
 })()

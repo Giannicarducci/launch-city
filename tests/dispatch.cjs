@@ -59,15 +59,18 @@ for(const text of needsOwner){
 }
 assert.equal(requests,0,'editable orders must never reach the model')
 send(ready[0])
+assert.equal(requests,0,'a recognized draft still needs an explicit action confirmation')
+c('plan-confirm-decision','friday:stop')
 assert.equal(requests,1)
 c('ending-tab','review');c('plan-export')
 assert.equal(result.phase,'done')
 assert.equal(api.impact(result).open,0)
-assert.equal(result.plan.words.friday,ready[0])
+assert.equal(result.plan.decisionNotes.friday,ready[0],'the typed note remains beside the confirmed action')
+assert.equal(result.plan.friday,'stop')
 const saved=JSON.stringify(result)
 for(const text of needsOwner)assert.equal(practice.resolve(result,{typed:true,text}),null,text)
 for(const text of ready){
-  const replay=practice.resolve(result,{typed:true,text})
+  const replay=practice.resolve(result,{typed:true,text,release:'pause',crew:'support'})
   assert.equal(replay.plan.friday,'stop',text)
   assert.equal(api.impact(replay).open,0)
 }

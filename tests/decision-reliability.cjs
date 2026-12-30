@@ -24,6 +24,8 @@ for(const text of [
   g.click('live-type','reply');g.input({reply:'reply'},text)
   assert(!s.plan.reply)
   g.click('plan-speak','reply')
+  assert(!s.plan.reply,'draft alone cannot change forecast')
+  g.click('plan-confirm-decision','reply:gap')
   assert.equal(s.plan.reply,'gap',text)
   assert.equal(s.plan.oncall.forecast.source,'ledger')
   assert.equal(s.plan.oncall.forecast.change,0)
@@ -45,18 +47,20 @@ for(const text of [
   assert.equal(hint.textContent,'Heard · '+read.preview)
   assert.equal(s.phase,'friday')
   assert.equal(JSON.stringify({relations:s.relations,log:s.log}),before)
-  // The visible readback is the final operation; AI may only add dialogue.
+  // The player confirms a supported action; AI may only add dialogue.
   const ai=vm.runInContext('AI',g.ctx)
   ai.run=(_s,_options,finish)=>finish({decision:'expand',reply:'Expand to every venue now.'})
   g.click('plan-speak','friday')
+  assert(!s.plan.friday)
+  g.click('plan-confirm-decision','friday:monitor')
   assert.equal(s.plan.friday,read.code)
   assert.equal(s.plan.responses.friday.ai,false)
   assert.equal(s.plan.oncall.dispatch.release,'local')
   assert.equal(api.followup(s).ok,true)
   const saved=JSON.stringify(s),practice=vm.runInContext('Rewind',g.ctx)
-  const replay=practice.resolve(s,{typed:true,text})
+  const replay=practice.resolve(s,{typed:true,text,release:'local',crew:'support'})
   assert.equal(replay.plan.friday,read.code)
-  assert.deepEqual(clone(replay.plan.oncall.dispatch),clone(s.plan.oncall.dispatch))
+  for(const key of ['release','crew','contact'])assert.equal(replay.plan.oncall.dispatch[key],s.plan.oncall.dispatch[key])
   assert.equal(JSON.stringify(s),saved)
 }
 {

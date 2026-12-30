@@ -13,7 +13,7 @@ const data=s=>s.people
 const last=h=>h.mail.at(-1)
 const note=(h,line,t=h.t,category='work')=>{
  if(last(h)?.text===line)return
- h.mail.push({text:line,at:stamp(h.week,t),kind:category})
+ h.mail.push({text:line,at:stamp(h.week+(h.calendarOffset||0),t),kind:category})
  h.mail=h.mail.slice(-26);h.unread=Math.min(9,h.unread+1)
 }
 const leads=['luz','eli']
@@ -24,7 +24,7 @@ function init(s){
  // completed week's record intact until the current review is final.
  const p=s.career,prev=JSON.parse(JSON.stringify(p.peopleMemory||{})),w=p.weeks+1
  const seed=s.campaign?.seed??s.story?.seed??s.company?.seed??w*313
- const h=s.people={week:w,seed,t:0,unread:0,mail:[],rounds:[],files:[],review:{},capacity:0,unit:prev.unit||'',hire:prev.hire||'',departed:prev.departed||[],plans:prev.plans||{},training:prev.training||0,agenda:'',opened:false}
+ const h=s.people={week:w,calendarOffset:p.onboardingOffset===1?1:0,seed,t:0,unread:0,mail:[],rounds:[],files:[],review:{},capacity:0,unit:prev.unit||'',hire:prev.hire||'',departed:prev.departed||[],plans:prev.plans||{},training:prev.training||0,agenda:'',opened:false}
  if(h.hire){
    h.capacity=1
    note(h,'Your headcount was approved. '+h.hire+' is on the rota. I’ve reserved a second pair of hands for this assignment.')

@@ -174,7 +174,7 @@ function call(s){
  (tail?.actionLabel?'<span class="fc-gain">'+e(tail.actionLabel)+'</span>':'')+
  (resolved?'<span class="fc-gain">'+i('check',15)+' Request handled</span>':'')+
  (tail?.saved?'<span class="fc-gain">'+i('check',15)+' '+e(s.ev[tail.saved]?.title)+'</span>':'')+'</div>'+
- type+'<div class="fc-foot">'+b('ai','',i('bolt',15)+(AI.ready()?'AI on · '+e(AI.label().split(' · ')[0]):'AI off · Enable'),'fc-link')+
+ (typeof Director==='undefined'?'':Director.controls(s,k))+type+'<div class="fc-foot">'+b('ai','',i('bolt',15)+(AI.ready()?'AI on · '+e(AI.label().split(' · ')[0]):'AI off · Enable'),'fc-link')+
  (redo||b('work-ai','reply','Draft with AI','fc-link'))+b('contact',k,'Messages','fc-link')+'</div></div></section>'
 }
 

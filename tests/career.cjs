@@ -7,7 +7,15 @@ function play({fresh=false,unsafe=false,pick='cover',ally='camila',mistake=false
  if(fixed){assert(Number.isFinite(draw)&&draw>=0&&draw<1);require('node:vm').runInContext('Math.random=()=>'+draw,g.ctx)}
  let c=(a,i='')=>g.click(a,i)
  function dismiss(){for(let j=0;j<5&&g.dialog.open;j++)c('dismiss')}
- function send(k,message){dismiss();c('call',k);g.input({contact:k},message,'cc-ask');c('chat-send',k);dismiss()}
+ function send(k,message,requestChoice=''){
+   dismiss();c('call',k);g.input({contact:k},message,'cc-ask');c('chat-send',k);dismiss()
+   if(requestChoice){
+     const item=state().alerts.find(a=>a.k===k&&!['answered','repaired'].includes(a.state))
+     assert(item,'A request is required before confirming its decision')
+     const key=item.k+':'+item.time+':'+item.due
+     c('dir-pick',key+'|'+requestChoice);c('dir-confirm',key);dismiss()
+   }
+ }
  if(offDuty){c('cast');for(let j=0;j<12;j++)c('roster-count','less');c('cast-exit')}
  if(fresh&&ladder)c('independent')
  c('start')
@@ -40,12 +48,12 @@ function play({fresh=false,unsafe=false,pick='cover',ally='camila',mistake=false
  c('incident-refund')
  c('go','trace');if(!ladder)c('trace-open','funnel');c('trace-open','ledger')
  dismiss()
- send('camila','Check the bank for a settled order and do not retry the payment until we know.')
+ send('camila','Check the bank for a settled order and do not retry the payment until we know.','verify')
  assert.equal(state().alerts[0].state,'answered')
  if(previous)assert(state().chat.threads.camila.some(m=>m.priorWeek))
  send('daniel','Can you reproduce the problem on older phones?')
  const forecast=()=>{
-   send('marcus','Hold the forecast until the finance team verifies the ledger against paid orders.')
+   send('marcus','Hold the forecast until the finance team verifies the ledger against paid orders.','keep')
    assert.equal(state().alerts[1].state,'answered')
  }
  if(!ladder){
@@ -94,11 +102,11 @@ function play({fresh=false,unsafe=false,pick='cover',ally='camila',mistake=false
  advice('christina|joel')
  c('sprint-panel','evidence')
  if(ladder)g.input({pl:'statement'},v?'Mobile tracking misses confirmations on older devices despite settled orders.':'Mobile checkout fails on older devices.')
- else g.input({spFocus:'true'},focus,'','change')
+ g.input({spFocus:'true'},focus,'','change')
  for(const id of ['ledger','tech','venue'])c('sprint-pin',id)
  c('sprint-panel','release');c('sprint-link')
  if(ladder)g.input({pl:'target'},v?'Reduce missing events to 0 by Tuesday.':'Increase paid orders to 75% by Friday.')
- else g.input({pl:'metric'},focus,'','change')
+ g.input({pl:'metric'},focus,'','change')
  g.input({pl:'stop'},focus,'','change')
  c('sprint-assign','daniel');c('sprint-schedule','daily');c('sprint-submit')
  assert.match(g.dialog.innerHTML,/Before you present/)
@@ -109,24 +117,15 @@ function play({fresh=false,unsafe=false,pick='cover',ally='camila',mistake=false
  c('present-now','sprint-submit')
  assert.equal(state().phase,'defense')
  advice('vanessa|marcus')
- const say=(reply,text)=>{g.input({reply},text);c('plan-speak',reply)}
- if(ladder){
-  say('handoff','Hold off on a VIP launch until approval. Test a manual guest list on Friday.')
-  say('reply',v?'A tracking gap. Paid orders held at 1,500. No fee loss.':'Weekly fee loss of $1,200 from 300 orders.')
- }else{
-  c('live-date','hold');c('live-send','handoff')
-  c('live-source','ledger');c('live-send','reply')
- }
+ c('live-date','hold');c('live-send','handoff')
+ c('live-source','ledger');c('live-send','reply')
  c('plan-finish')
  assert.match(g.app.innerHTML,/fl-feed/)
  c('floor-pause');assert.match(g.app.innerHTML,/Resume/)
  advice('jules|val')
  c('floor-pause');c('floor-open')
- if(ladder)say('friday',v?'Keep the rollout local. Monitor ticket delivery and settled orders.':'Pause this rollout. Call support to help buyers.')
- else{
-  assert.match(g.app.innerHTML,/Dispatch team/)
-  c('live-release',unsafe?'all':v?'local':'pause');c('live-crew','support');c('live-send','friday')
- }
+ assert.match(g.app.innerHTML,/Dispatch team/)
+ c('live-release',unsafe?'all':v?'local':'pause');c('live-crew','support');c('live-send','friday')
  assert.equal(state().phase,'done')
  c('ending-tab','review')
  assert.match(g.app.innerHTML,/What your sprint bought/)

@@ -352,7 +352,7 @@ function news(s){
 function teaser(s){
  if(!live(s))return ''
  const x=s.company,ev=x.events.at(-1)
- return btn('open','',I('users')+'<span><b>'+E(ev?cast[ev.k][0]+' · '+actions[ev.k][ev.id].name:scenario(s)[0])+'</b><small>Office · '+(news(s)?news(s)+' new':'Week '+x.week)+' &nbsp; ›</small></span>','oc-tile')
+ return btn('open','',I('users')+'<span><b>'+E(ev?cast[ev.k][0]+' · '+actions[ev.k][ev.id].name:scenario(s)[0])+'</b><small>Office · '+(news(s)?news(s)+' new':'Week '+(x.week+(s.career?.onboardingOffset||0)))+' &nbsp; ›</small></span>','oc-tile')
 }
 function edge(s){
  if(!live(s))return ''
@@ -423,7 +423,7 @@ function view(s){
  const pos=x.roster.findIndex((k,i)=>i>=(x.cursor||0)&&style(s,k)!=='quiet'),next=x.roster[pos],todo=missing(s)
  const total=(x.dispatch&&x.week>1?9:8)+rankChecks(s).length
  const row=v=>eventCard(s,v)
- return '<div class="oc-office"><header class="oc-hero"><div class="spread wrap"><div class="eyebrow">Afterglow &nbsp; / &nbsp; Week '+x.week+' · '+time(s.min)+'</div><button class="oc-link" data-a="ai">'+I('bolt')+E(AI.ready()?AI.label():'Enable local AI')+'</button></div><h1>'+title+'</h1><div class="oc-by">'+face(k,44)+'<p><b>'+cast[k][0]+'</b> &nbsp; '+story+'</p></div><div class="oc-task">'+I('target')+'<strong>'+target+'</strong></div></header>'+
+ return '<div class="oc-office"><header class="oc-hero"><div class="spread wrap"><div class="eyebrow">Afterglow &nbsp; / &nbsp; Week '+(x.week+(s.career?.onboardingOffset||0))+' · '+time(s.min)+'</div><button class="oc-link" data-a="ai">'+I('bolt')+E(AI.ready()?AI.label():'Enable local AI')+'</button></div><h1>'+title+'</h1><div class="oc-by">'+face(k,44)+'<p><b>'+cast[k][0]+'</b> &nbsp; '+story+'</p></div><div class="oc-task">'+I('target')+'<strong>'+target+'</strong></div></header>'+
  (typeof Dispatch!=='undefined'?Dispatch.tile(s):'')+
  (typeof People!=='undefined'?People.badge(s,true):'')+'<div class="crew-launch">'+Agents.tile(s)+standupButton(s)+contacts(s)+'</div>'+
  (Agents.brief(s)?'<p class="ag-carry">'+E(Agents.brief(s))+'</p>':'')+
@@ -450,6 +450,7 @@ function answerJules(s,q){
 function askPeer(s,k){
  const x=s.company,box=document.getElementById('oc-question'),q=(box?.value??x.drafts?.[k]??'').trim().slice(0,360)
  if(!q||s.min>715){G.modal(k);G.toast('Enter a message and leave five minutes to talk.');return false}
+ if(G.inspectInput?.(s,q,{kind:'message',recipient:k}))return false
  const rows=k==='jules'?x.jules:x.pitches,prior=rows.slice(-3)
  const ev=x.events.find(v=>v.k==='alex')
  const reply=Agents.recall(s,k,q)||(k==='jules'?answerJules(s,q):/credit|slide|share|alliance|rescue|together/i.test(q)?(ev?.answer?ev.result:ev?.words||'I want a name on the slide. Show me your evidence and we can discuss a joint pitch.'):

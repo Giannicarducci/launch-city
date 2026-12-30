@@ -50,6 +50,7 @@ const Room=(()=>{
  function hold(s){
    const {a,b,text}=s.roomDraft
    if(!people[a]||!people[b]||a===b||!text.trim()){G.toast('Pick two different people and add your question.');G.modal('room');return false}
+   if(G.inspectInput?.(s,text,{kind:'meeting',recipient:a}))return false
    const speaker=k=>({name:name(k),role:Chat.people[k].role,incentive:people[k][0],attitude:typeof Culture==='undefined'?G.bond(k).label:Culture.context(s,k).split(' Priority:')[0]})
    const prior=(s.room||[]).filter(o=>[a,b].includes(o.a)&&[a,b].includes(o.b)).slice(0,2)
    return AI.run(s,{group:true,title:name(a)+' and '+name(b)+' are talking…',
@@ -58,7 +59,7 @@ const Room=(()=>{
     if(typeof Agents!=='undefined')Agents.reserve(s,[a,b],10)
     if(!G.spend(10,'Convened '+name(a)+' and '+name(b),text))return
     post(s,'custom',name(a)+' + '+name(b),a,b,r?.first||people[a][1],r?.second||name(a)+', I hear you. '+people[b][1],r?'AI':'Guided',text)
-    s.roomDraft.text='';s.met[a]=s.met[b]=true;G.modal('room')
+    s.roomDraft.text='';G.modal('room')
     requestAnimationFrame(()=>document.querySelector('#dialog .huddle')?.scrollIntoView({block:'start'}))
    })
  }

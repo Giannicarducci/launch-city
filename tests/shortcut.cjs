@@ -6,7 +6,10 @@ const orig=g.ctx.document.getElementById
 g.ctx.document.getElementById=id=>id==='carry'&&g.dialog.innerHTML.includes('id="carry" type="checkbox" checked')?{checked:true}:orig(id)
 const api=g.ctx.Plan.sceneAPI
 function dismiss(){for(let i=0;i<5&&g.dialog.open;i++) c('dismiss')}
-function msg(k,q){dismiss();c('nav','hub');c('call',k);g.input({contact:k},q,'cc-ask');c('chat-send',k);dismiss()}
+function msg(k,q,choice=''){
+ dismiss();c('nav','hub');c('call',k);g.input({contact:k},q,'cc-ask');c('chat-send',k);dismiss()
+ if(choice){const item=state().alerts.find(a=>a.k===k&&!['answered','repaired'].includes(a.state));assert(item);const key=item.k+':'+item.time+':'+item.due;c('dir-pick',key+'|'+choice);c('dir-confirm',key);dismiss()}
+}
 c('start')
 for(let j=0;j<4;j++){
  if(j){c('restart');c('confirmRestart')}
@@ -20,8 +23,8 @@ for(let j=0;j<4;j++){
  c('sprint-panel','release');c('sprint-link')
  for(const pl of ['metric','stop'])g.input({pl},focus,'','change')
  c('sprint-assign','daniel');c('sprint-schedule','daily');c('sprint-submit');dismiss()
- msg('camila','Check the bank for a settled order and do not retry the payment until we know.')
- msg('marcus','Hold the forecast until the finance team verifies the ledger against paid orders.')
+ msg('camila','Check the bank for a settled order and do not retry the payment until we know.','verify')
+ msg('marcus','Hold the forecast until the finance team verifies the ledger against paid orders.','keep')
  c('nav','plan');const min=state().min
  c('sprint-submit');c('present-now','sprint-submit');c('live-date','hold');c('live-send','handoff');c('live-source','ledger');c('live-send','reply');c('plan-finish');c('floor-open')
  c('live-release',v?'local':'pause');c('live-crew','support');c('live-send','friday');c('ending-tab','review')

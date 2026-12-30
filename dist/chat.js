@@ -256,7 +256,7 @@
         ['goal','fees','Are we talking about the quarterly target, or what we earn on one ticket?']
     };
     const [a,b,reply]=options[k];
-    return {reply,clarify:true,picks:[a,b],topic:'',reaction:'neutral',mode:'Guided'};
+    return {reply:'I think that message took the wrong ferry. '+reply,clarify:true,picks:[a,b],topic:'',reaction:'neutral',mode:'Guided'};
   }
   const plain=q=>norm(q).replace(/[,.!?:…]/g,' ').replace(/\s+/g,' ').trim()
     .replace(/^(?:(?:okay|ok|right|great|yeah|um|uh|and|so|but|then|thanks|well|got it|hey|please|daniel|sofia|val|camila|vanessa|marcus) )+/,'');
@@ -617,7 +617,7 @@
      reaction:'They are following up on the last exchange. Refer to what was actually said. If you misunderstood, acknowledge it and answer the earlier message directly.',
      absurd:'Respond to their exact premise in one short, wry sentence. Name the unusual animal or object in your reply. Humor them and stop there. No advice, work talk or change of subject. Never claim an absurd event really happened.',
      smalltalk:'Answer their casual message naturally, with a little personality. If asked a harmless preference, choose one.',
-     unclear:'Address their actual words. Have a natural opinion if relevant. If the text is garbled, admit you cannot parse it. If they ask about things you cannot know, be honest.'
+     unclear:'Address their actual words. Have a natural opinion if relevant. If the text is garbled or unrelated to any clear question, say you cannot follow it, use one brief friendly office joke and ask them to rephrase. Joke about the situation, never their intelligence, language or identity. Do not claim they passed or grant progress. If they ask about things you cannot know, be honest.'
     }[kind]
     return {title:first(k)+' is replying…',conversation:true,social:kind,
       accept:r=>casualResult(s,k,text,kind,r).mode==='AI',
@@ -1026,6 +1026,7 @@
   function send(s,k,body,opt={}){
     const text=String(body??'').trim(),channel=opt.channel||'message',cost=opt.cost??5;
     if(!peopleKey(k)||!text||s.phase!=='play')return false;
+    if(G.inspectInput?.(s,text,{kind:'message',recipient:k}))return false;
     if(!Number.isFinite(cost)||cost<0||s.min+cost>720){G.toast('There isn’t enough time before the noon review.');return false;}
     const d=init(s);
     let social=classify(s,k,text,opt);
@@ -1211,7 +1212,7 @@
       '<span class="cc-role">'+p.role+'</span></div>'+(typeof Coach!=='undefined'?Coach.link(s,id):'')+(typeof Culture!=='undefined'?Culture.chip(s,id):'<span class="cc-bond">'+esc(bond.label)+'</span>')+'</div>'+
       (prior?'<details class="cc-memory"><summary>Your commitment · '+esc(G.time(prior.time))+'</summary><p>'+esc(prior.text)+'</p></details>':'')+
       '<div class="cc-history" tabindex="0" role="log" aria-label="Conversation with '+first(id)+'">'+timeline(s,id)+'</div>'+
-      controls(s,id)+'</section></div></div>';
+      (typeof Director!=='undefined'&&typeof Director.controls==='function'?Director.controls(s,id):'')+controls(s,id)+'</section></div></div>';
   }
   let active;
   function view(s) {

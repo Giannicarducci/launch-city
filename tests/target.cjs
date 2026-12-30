@@ -1,5 +1,5 @@
-// Read the player's explicit checkout target separately from the product
-// benchmark. A shortfall alone does not change the six-skill process grade.
+// Written target notes never select a measure, earn a point or replace the
+// simulation benchmark. Explicit controls determine the assessed plan.
 'use strict'
 const {start,state}=require('./harness.cjs')
 const assert=require('node:assert/strict')
@@ -10,14 +10,14 @@ c('go','trace');c('trace-open','ledger');c('trace-open','model');c('dismiss')
 c('nav','hub');c('career-desk');c('career-pick','delegate');c('dismiss')
 c('nav','plan')
 for(const k of ['pay','pilot','care'])c('sprint-item',k)
-c('sprint-panel','evidence');g.input({pl:'statement'},'Mobile checkout fails on older devices.');c('sprint-pin','ledger')
+c('sprint-panel','evidence');g.input({pl:'statement'},'Mobile checkout fails on older devices.');g.input({spFocus:'true'},'pay','','change');c('sprint-pin','ledger')
 c('sprint-panel','release');c('sprint-link')
-g.input({pl:'target'},target)
+g.input({pl:'target'},target);g.input({pl:'metric'},'pay','','change')
 g.input({pl:'stop'},'pay','','change')
 c('sprint-assign','daniel');c('sprint-schedule','daily')
-assert.match(g.app.innerHTML,/Your checkout target is 99%.*What evidence supports that rate/)
+assert.match(g.app.innerHTML,/Notes are saved, not graded/)
 c('sprint-submit');c('present-now','sprint-submit')
-const say=(reply,text)=>{g.input({reply},text);c('plan-speak',reply)}
+const say=(reply,text)=>{g.input({reply},text);c('plan-speak',reply);assert(!state().plan[reply]);c('plan-confirm-decision',reply+':'+api.interpret(reply,text).code)}
 say('handoff','Hold off on a VIP launch until approval. Test a manual guest list on Friday.')
 say('reply','Weekly fee loss of $1,200 from 300 orders.')
 c('plan-finish');c('floor-open')
@@ -25,8 +25,7 @@ say('friday','Pause the rollout. Camila, check the duplicate charges now.')
 const base=state()
 assert.equal(base.phase,'done')
 c('ending-tab','skills')
-assert.match(g.app.innerHTML,/74% was 25 percentage points below your 99% target/)
-assert.match(g.app.innerHTML,/What evidence supports 99%.*Daniel.*2,000 comparable starts/)
+assert.doesNotMatch(g.app.innerHTML,/your 99% target|What evidence supports 99%/)
 const grade=s=>api.assessment(s).scores.find(row=>row.label==='Own outcomes')
 assert.equal(grade(base).n,3)
 assert.match(grade(base).because,/longer-term aim is 75%/)
@@ -45,7 +44,7 @@ for(const [text,gap] of [
 ]){
  const score=compare(text)
  assert.equal(score.n,3)
- assert(score.because.includes(gap),score.because)
+ assert.doesNotMatch(score.because,/your [0-9.]+% target/)
 }
 for(const text of [
  'Increase paid orders by 10% this week.',
@@ -61,4 +60,4 @@ for(const text of [
  assert.doesNotMatch(compare(text).because,/your [0-9.]+% target/)
 }
 assert.doesNotMatch(compare(target,1).because,/your 99% target/)
-console.log('Checkout targets passed · 99% vs 74%, benchmark, decimals, met and exceeded goals, grade stability and ambiguous denominators.')
+console.log('Checkout target notes passed · explicit controls, stable benchmark, ungraded prose and confirmed calls.')

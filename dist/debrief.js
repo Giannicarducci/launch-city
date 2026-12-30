@@ -104,7 +104,7 @@ const Debrief=(()=>{
  function header(s,util,voice,sunset){
    const current=s.retry?'Practice replay':s.quick?'Quick play':'Level 01'
    return '<header class="db-header"><div class="db-home">'+btn('menu','',i('back',19)+'<span>'+(s.retry?'End replay':s.quick?'Exit practice':'Main menu')+'</span>','db-back')+
-     '<div>'+sunset+'<span>'+current+' &nbsp; / &nbsp; Week '+(s.company?.week||1)+'</span></div></div><div class="db-tools">'+voice+util+'</div></header>'
+     '<div>'+sunset+'<span>'+current+' &nbsp; / &nbsp; Week '+((s.company?.week||1)+(s.career?.onboardingOffset||0))+'</span></div></div><div class="db-tools">'+voice+util+'</div></header>'
  }
  function navigation(s){
    const buttons=[['scene','pin','Mirage'],['review','award','Review'],['why','list','Why?'],['team','users','Team'],['skills','chart','Skills']]
@@ -212,7 +212,7 @@ const Debrief=(()=>{
  }
  function exportLines(s){
    const o=info(s),r=review(s)
-   return [s.retry?'PRACTICE · Replay from noon. The original week is unchanged.':s.quick?'QUICK PLAY · The morning brief and evidence were provided. Scores are illustrative.':'CAREER · Week '+(s.company?.week||1),
+   return [s.retry?'PRACTICE · Replay from noon. The original week is unchanged.':s.quick?'QUICK PLAY · The morning brief and evidence were provided. Scores are illustrative.':'CAREER · Week '+((s.company?.week||1)+(s.career?.onboardingOffset||0)),
      o.title,'Project · '+o.project,'Evaluation · '+o.verdict,'Sofia Reyes · '+(r.generated?'AI review · '+r.provider:'Guided review'),r.text,s.careerResult?.ended?'Final outcome · '+(s.careerResult.endTitle||s.careerResult.title):'Next assignment · '+o.career,'Next step · '+o.next,
      ...(typeof Career!=='undefined'&&typeof Outcomes.impact==='function'?Career.lines(s,Outcomes.impact(s)):[]),...(typeof Dispatch!=='undefined'&&Dispatch.lines?Dispatch.lines(s):[]),'','DECISION TRAIL',...o.why.map(t=>t.label+' • '+t.action+'\n'+t.result),'','TEAM REACTIONS',
      ...o.people.map(x=>first(x.key)+' • '+x.mood+' • Rapport change '+signed(x.delta)+' • Trust '+x.trust+'\n'+x.reason+'\n“'+x.comment+'”'),'']

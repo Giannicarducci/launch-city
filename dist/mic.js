@@ -10,12 +10,13 @@ const Mic=(()=>{
  const bind=fn=>{read=fn}
  const state=()=>read?.()||{}
  const box=type=>document.querySelector('[data-mic="'+type+'"]')
- const field=type=>type==='decision'?document.querySelector('textarea[data-reply]'):type==='room'?document.querySelector('textarea[data-room="text"]'):document.getElementById(type==='mentor'?'mentorAsk':'cc-ask')
+ const field=type=>type==='onboarding'?document.getElementById('onboarding-draft'):type==='decision'?document.querySelector('textarea[data-reply]'):type==='room'?document.querySelector('textarea[data-room="text"]'):document.getElementById(type==='mentor'?'mentorAsk':'cc-ask')
  const isCall=x=>x.type==='call'&&!x.base.trim()
  function current(x){
   if(!x||x!==session||document.hidden)return false
   const {s,screen,dialog}=state()
   if(s!==x.game||screen!=='game')return false
+  if(x.type==='onboarding')return !dialog&&typeof Onboarding!=='undefined'&&Onboarding.active(s)&&!!field('onboarding')
   if(x.type==='mentor')return dialog==='coach'
   if(x.type==='decision')return !dialog&&['friday','defense'].includes(s.phase)&&s.page==='plan'&&!!field('decision')
   if(x.type==='room')return dialog==='room'&&s.phase==='play'&&s.min<=710

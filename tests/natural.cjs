@@ -101,11 +101,16 @@ for(const k of ['marcus','sofia','camila','daniel','val','vanessa']){
   g.say('camila','Should they try again?')
   assert.equal(state().alerts[0].state,'waiting')
   g.say('camila','Tell the buyer to pay again now.')
+  assert.equal(state().alerts[0].state,'waiting','Typed direction must wait for confirmation')
+  const item=state().alerts[0],key=item.k+':'+item.time+':'+item.due
+  g.click('dir-pick',key+'|retry');g.click('dir-confirm',key)
   assert.equal(state().alerts[0].state,'unsafe')
   const unsafe=world('camila')
   g.say('camila','Fzzzzx')
   assert.deepEqual(world('camila'),unsafe)
   g.say('camila','Do not retry. Check the wallet and bank order first.')
+  assert.equal(state().alerts[0].state,'unsafe','Typed correction must wait for confirmation')
+  g.click('dir-pick',key+'|verify');g.click('dir-confirm',key)
   assert.equal(state().alerts[0].state,'repaired')
   assert(!state().ev.customer)
 }

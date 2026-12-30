@@ -35,6 +35,9 @@ for(const draw of [.15,.85]){
  assert(!g.dialog.open)
  g.input({contact:'camila'},'Check the original order in the bank. Do not ask for a retry.','cc-ask')
  c('chat-send','camila')
+ assert.equal(state().alerts[0].state,'waiting','a chat draft must not silently complete a request')
+ const request=state().alerts[0],key=request.k+':'+request.time+':'+request.due
+ c('dir-pick',key+'|verify');c('dir-confirm',key)
  assert.equal(state().alerts[0].state,'answered')
  assert(!g.dialog.open,'a staffing alert should not cover the response')
  c('nav','hub');assert.match(g.dialog.innerHTML,/One relief shift/)
