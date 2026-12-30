@@ -2,7 +2,7 @@
 'use strict'
 const root=document.getElementById('app'),dialog=document.getElementById('dialog');
 const KEY='launchcity.local.l1.ai2',OPTIONS=KEY+'.options'
-let tourReturn='menu',castReturn='menu',s,parked=null,originalWeek=null,options={reduce:false},screen='menu',dialogKey='',timer,failed=false,sessionToast=[],onTurn=false,deviceStore,deviceConflict=false,saveNotice='';
+let tourReturn='menu',castReturn='menu',s,parked=null,originalWeek=null,newCareerSource=null,options={reduce:false},screen='menu',dialogKey='',timer,failed=false,sessionToast=[],onTurn=false,deviceStore,deviceConflict=false,saveNotice='';
 function fresh(variant=0){return {version:2,variant,player:(Saves.hosted()||globalThis.location?.pathname?.startsWith('/launchcity'))?'Sam':'Gianni',min:550,phase:'play',page:'hub',vip:'open',tool:'',contact:'',met:{},read:{sofia:true,val:true},ev:{},log:[],notes:'',meetings:{},events:[],spot:'club',started:false,intro:0}}
 function read(){
  try{const prefs=JSON.parse(localStorage.getItem(OPTIONS));if(prefs&&typeof prefs==='object'&&!Array.isArray(prefs))options={...options,...prefs}}catch{}
@@ -88,6 +88,7 @@ function go(name){
 }
 function bt(a,id,body,cls='btn',attrs=''){return '<button class="'+cls+'" data-a="'+a+'" data-id="'+esc(id)+'" '+attrs+'>'+body+'</button>'}
 function calendarWeek(state,n){return Number(n)+(state?.career?.onboardingOffset===1?1:0)}
+const newCareerButton=(cls='btn ghost')=>s.started&&!parked&&!originalWeek?bt('new-career','','New career',cls):''
 function onboardingLocation(){const o=s.onboarding;return Onboarding.active(s)?[o.status,o.day,o.stage,o.reviewDay,o.interview.step,o.interview.phase,o.interview.retry,o.interview.followup].join(':'):''}
 const dot=(a,i,t)=>bt(a,'',icon(i,21),'round','aria-label="'+t+'" title="'+t+'"')
 const link=(to,body,cls)=>bt('go',to,body,cls)
@@ -96,11 +97,11 @@ const util=()=>'<div class="row">'+aiBadge()+dot('sound',radio.on?'sound':'mute'
 const loc=()=>'<div class="loc">'+sunset+'<span>SOL BAY<small>FLORIDA</small></span></div>'
 const radioUI=()=>`<div class="row"><button class="radioBtn" data-a="sound" aria-label="${radio.on?'Pause':'Play'} Sol Bay FM"><span class="round">${icon(radio.on?'pause':'play',16)}</span><span><small>SOL BAY FM</small><b>${radio.title}</b></span><span class="wave ${radio.on?'live':''}">${[7,14,22,12,19,9,15,6].map((v,i)=>'<i style="--h:'+v+'px;--d:-'+i*.17+'s"></i>').join('')}</span></button>${radio.on?bt('skipTrack','',icon('chevron',17),'trackNext','aria-label="Next track"'):''}</div>`
 function menu(){
- if(Onboarding.active(s))return `<main class="cover"><div class="atop">${loc()}${util()}</div><div class="menuMain">${mark}<div class="tagline">Your interview &amp; first week</div><div class="menuActions">${bt('start','','<span>'+icon('play',24)+'Continue your first week</span>','heroBtn')}</div><div class="subMenu">${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${bt('cast','',icon('users',16)+' Cast','menuMinor')}${bt('help','',icon('help',16)+' Learning support','menuMinor')}</div></div><div class="bottom">${radioUI()}<div class="chapter"><b>LEVEL 01</b> Progress saved · learn at your own pace</div></div></main>`
+ if(Onboarding.active(s))return `<main class="cover"><div class="atop">${loc()}${util()}</div><div class="menuMain">${mark}<div class="tagline">Your interview &amp; first week</div><div class="menuActions">${bt('start','','<span>'+icon('play',24)+'Continue your first week</span>','heroBtn')}</div><div class="subMenu">${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${bt('cast','',icon('users',16)+' Cast','menuMinor')}${newCareerButton('menuMinor')}${bt('help','',icon('help',16)+' Learning support','menuMinor')}</div></div><div class="bottom">${radioUI()}<div class="chapter"><b>LEVEL 01</b> Progress saved · learn at your own pace</div></div></main>`
  return `<main class="cover"><div class="atop">${loc()}${util()}</div>
 <div class="menuMain">${mark}<div class="tagline">Product Manager Simulator</div>
 <div class="menuActions">${bt(s.started?'start':'ob-new','','<span>'+icon('play',24)+(s.started?Onboarding.active(s)?'Continue your first week':s.phase==='done'?'View results':'Continue':'Start career')+'</span>','heroBtn')}</div>
-<div class="subMenu">${bt('cp-map','',icon('map',16)+' Career map','menuMinor cp-map-key')}${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${!s.started?bt('mix-start','',icon('play',15)+' Experienced · skip training','menuMinor')+bt('start','',icon('phone',15)+' Checkout only','menuMinor'):bt('ob-practice','',icon('book',15)+' First-week practice','menuMinor')+(s.onboarding?bt('ob-notebook','',icon('note',15)+' Training notebook','menuMinor'):'')}${bt('quick-info','',icon('bolt',16)+' Quick play <small>2 min</small>','menuMinor rq-start')}${bt('tour','outside',icon('map',16)+' Visit Afterglow','menuMinor')+bt('cast','',icon('users',16)+' Cast','menuMinor')+bt('help','',icon('info',16)+' How to play','menuMinor')}${s.started?'<span>Level 01 · '+(s.independent?'Independent':'Coached')+'</span>':bt('independent','',icon(s.independent?'star':'users',16)+(s.independent?' Independent':' Coached'),'menuMinor','title="Switch automatic hints on or off. Advice is always available." aria-pressed="'+!s.independent+'"')}</div>
+<div class="subMenu">${bt('cp-map','',icon('map',16)+' Career map','menuMinor cp-map-key')}${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${!s.started?bt('mix-start','',icon('play',15)+' Experienced · skip training','menuMinor')+bt('start','',icon('phone',15)+' Checkout only','menuMinor'):bt('ob-practice','',icon('book',15)+' First-week practice','menuMinor')+(s.onboarding?bt('ob-notebook','',icon('note',15)+' Training notebook','menuMinor'):'')}${bt('quick-info','',icon('bolt',16)+' Quick play <small>2 min</small>','menuMinor rq-start')}${bt('tour','outside',icon('map',16)+' Visit Afterglow','menuMinor')+bt('cast','',icon('users',16)+' Cast','menuMinor')+bt('help','',icon('info',16)+' How to play','menuMinor')}${newCareerButton('menuMinor')}${s.started?'<span>Level 01 · '+(s.independent?'Independent':'Coached')+'</span>':bt('independent','',icon(s.independent?'star':'users',16)+(s.independent?' Independent':' Coached'),'menuMinor','title="Switch automatic hints on or off. Advice is always available." aria-pressed="'+!s.independent+'"')}</div>
 </div><div class="bottom">${radioUI()}<div class="chapter"><b>${s.campaign?"Career":"Level 01"}</b> ${s.campaign?'Level '+s.campaign.level+' · '+Campaign.roles[s.campaign.level]:s.story?'Week '+(s.story.week+(s.career?.onboardingOffset||0)):s.company?.week+(s.career?.onboardingOffset||0)>1?'Week '+(s.company.week+(s.career?.onboardingOffset||0)):'Your first Monday'}</div></div></main>`}
 const keys=['marcus','daniel','vanessa','camila','sofia','val']
 function unread(){return keys.filter(k=>!s.read[k])}
@@ -135,6 +136,7 @@ function log(){
  <div>${link('plan','Open sprint board')}</div></div>`
 }
 function game(){
+ if(typeof InputGuard!=='undefined'&&InputGuard.ended(s))return '<div class="solo stack" style="max-width:850px;padding:32px">'+InputGuard.view(s)+(parked||originalWeek?bt('input-exit','',originalWeek?'Return to original review':'Return to saved career','btn alt'):bt('input-new','','Start a new career'))+bt('menu','','Main menu','btn ghost')+'</div>'
  if(Onboarding.active(s))return Onboarding.view(s)
  if(s.campaign)return Campaign.view(s)
  if(s.story)return Story.view(s,aiBadge(),dot('settings','gear','Settings'))
@@ -154,13 +156,15 @@ function modal(k,id=''){
  }else if(k==='device-recovery'){
   t='Your device career needs recovery'
   b='<p>The saved data could not be opened safely, and no valid backup was found. It has been kept intact. You can download the original data or start a new career. Your Google career is separate.</p><div class="row wrap">'+bt('device-original','','Download original data','btn alt')+bt('device-new','','Start a new device career')+bt('saves','','Open Account & saves','btn ghost')+bt('cp-map','','Practice without changing this save','btn ghost')+'</div>'
- }else if(k==='onboarding-record'){t='Your first-week notebook';b=Onboarding.portfolio(s)}
+ }else if(k==='new-career'){t='Start your career from scratch?';b='<p>This replaces your current career and starts again at the interview and guided first week. Your role, decisions, money, relationships and conduct warnings reset. Your name and game preferences stay.</p><div class="row wrap">'+bt('new-career-confirm','','Start fresh')+bt('dismiss','','Keep playing','btn alt')+'</div>'}
+ else if(k==='input-feedback'){t=InputGuard.ended(s)?'Marcus · CEO decision':'Response from the team';b=InputGuard.view(s)+bt('dismiss','','Understood')}
+ else if(k==='onboarding-record'){t='Your first-week notebook';b=Onboarding.portfolio(s)}
  else if(Onboarding.active(s)&&k==='settings'){
   t='Your first week · Settings'
   b=bt('saves','',Saves.label(),'btn alt')+bt('ai','',AI.label()+' · Local AI','btn alt')+bt('cast','','Cast & behavior','btn alt')+bt('menu','','Save & return to menu','btn ghost')+'<div class="spread"><b>Reduced motion</b>'+bt('reduce','',options.reduce?'On':'Off','btn alt')+'</div><div class="spread"><b>Character voices</b>'+bt('voice','',options.voice===false?'Off':'On','btn alt')+'</div><p class="muted">Interview answers, drafts and lessons save as you work. Authored teaching is available without AI. Training practice does not change your career standing.</p>'
  }else if(Onboarding.active(s)&&['help','objective','coach'].includes(k)){
   t='Rae · Your first week'
-  b=item('One task at a time','Read the explanation, try the activity, then compare the feedback. Use Explain this or Show an example whenever you need help. You can type, dictate and revise your own words.')+item('A safe place to learn','The interview leads to an offer with coaching and retries. Monday through Friday use a separate training allocation. Your first assessed assignment begins after the week and explains its normal costs.')+bt('dismiss','','Return to your lesson')
+  b=item('One task at a time','Read the explanation, try the activity, then compare the feedback. Use Explain this or Show an example whenever you need help. The interview checks selectable decisions. Training notes are optional; you can type, dictate and revise them without earning points for wording.')+item('A safe place to learn','The interview leads to an offer with coaching and retries. Monday through Friday use a separate training allocation. Your first assessed assignment begins after the week and explains its normal costs.')+bt('dismiss','','Return to your lesson')
  }else if(k==='cp-map'){t='Career map';b=Campaign.map(s)}
  else if(k==='cp-promote'){t='Your new role';b=Campaign.accept(s)}
  else if(k==='cp-help'){t='Rae Morgan · PM coach';b=Campaign.coach(s)}
@@ -224,6 +228,7 @@ function modal(k,id=''){
  b+=k==='meetAsk'?item(time(s.min)+' – '+time(s.min+cost),about)+bt('meet',id,'Start meeting · '+cost+' min'):'<p>“'+answer(s)+'”</p><span class="muted">Saved to your field notes.</span>'+bt('contact',who,'Ask a follow-up')+bt('dismiss','','Back to calendar','btn ghost')
  }
  if(k==='settings'&&!Onboarding.active(s)&&!parked&&!originalWeek)b+='<div class="row wrap">'+bt('ob-practice','',icon('book',16)+' First-week practice','btn alt')+(s.onboarding||s.career?.onboarding?bt('ob-notebook','',icon('note',16)+' Training notebook','btn alt'):'')+'</div>'
+ if(k==='settings')b+=newCareerButton();
  dialog.innerHTML='<section class="modalBody"><div class="spread"><h2>'+t+'</h2>'+dot('dismiss','close','Close')+'</div>'+b+'</section>'
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;if(k==='team'&&id)requestAnimationFrame(()=>dialog.querySelector('.cu-row[open]')?.scrollIntoView({block:'start'}))
 }
@@ -232,7 +237,8 @@ function render(reset=false){
  const lessonScroll=root.querySelector('.ob-shell')?.scrollTop||0
  const active=document.activeElement,focused=active&&root.contains?.(active)?{id:active.id,tag:active.tagName,action:active.dataset?.a,item:active.dataset?.id||'',label:active.getAttribute?.('aria-label'),data:Object.entries(active.dataset||{}),start:active.selectionStart,end:active.selectionEnd,direction:active.selectionDirection,scroll:active.scrollTop}:null
  document.body.classList.toggle('still',!!options.reduce)
- if(screen==='game'&&!Onboarding.active(s)){
+ const conductEnded=typeof InputGuard!=='undefined'&&InputGuard.ended(s)
+ if(screen==='game'&&!Onboarding.active(s)&&!conductEnded){
   if(!s.story&&!s.campaign){Room.sync(s);Director.handleAlerts(s);Culture.sync(s);Company.tick(s)}
   if((!parked||s.campaign)&&!originalWeek){if(s.phase==='play')People.tick(s);else if(s.people&&!s.people.settled)People.close(s)
    if(s.phase==='done'&&s.people)delete s.people.beforeClose
@@ -255,6 +261,7 @@ function render(reset=false){
  save()
  const problem=deviceProblem()
  if(problem){Agents.stop(s);if(!dialog.open&&!AI.busy)modal(problem);return}
+ if(conductEnded){Agents.stop(s);return}
  if(Onboarding.active(s)){Agents.stop(s);return}
  if(s.campaign){
    if(screen==='game'&&!s.campaign.done&&!dialog.open){
@@ -295,13 +302,22 @@ function nextNotice(){
  if(!dialog.open)Career.alert(s)
  if(dialog.open)lastPrompt={state:s,minute:s.min}
 }
-window.G={say:Flow.say,cue:Flow.cue,go,save,render,gain,spend,record,toast,icon,face,esc,time,modal,calendarWeek,isCurrent:state=>state===s,bond:k=>Director.bond(s,k),relate:(...args)=>Director.relate(s,...args)}
+function inspectInput(state,body,context={}){
+ if(typeof InputGuard==='undefined')return false
+ const result=InputGuard.inspect(state,body,context)
+ if(!result?.blocked)return false
+ if(state===s){Agents.stop(s);Mic.leave();Flow.hush();save();if(result.ended)render(true);modal('input-feedback')}
+ return true
+}
+window.G={say:Flow.say,cue:Flow.cue,go,save,render,gain,spend,record,toast,icon,face,esc,time,modal,calendarWeek,inspectInput,inspectCurrentInput:(body,context)=>inspectInput(s,body,context),isCurrent:state=>state===s,bond:k=>Director.bond(s,k),relate:(...args)=>Director.relate(s,...args)}
 function launch(){
  Debrief.reset();s.started=true;screen='game'
+ if(typeof InputGuard!=='undefined'&&InputGuard.ended(s))return
  if(Onboarding.active(s))return
  if(s.campaign){Reach.migrate(s);return}
  if(s.mix&&!s.assignment)Story.draw(s)
  Career.init(s)
+ if(s.inputGuard)InputGuard.init(s)
  if(s.story){Story.init(s);People.init(s);return}
  Company.init(s);Career.clock(s);People.init(s)
  if(s.phase!=='play')s.page='plan'
@@ -318,6 +334,7 @@ function finishOnboarding(){
  if(parked){s=parked;parked=null;screen='menu';return}
  const introduction=Onboarding.carry(s)
  Career.init(s)
+ if(s.inputGuard)InputGuard.init(s)
  s.career.onboarding=introduction
  const trained=introduction.status==='complete'&&introduction.completedDays===5
  s.career.onboardingOffset=trained?1:0
@@ -331,6 +348,19 @@ function finishOnboarding(){
  s.mix=true;launch();o.handedOff=true
 }
 function action(a,id){
+ if(a==='new-career'&&!parked&&!originalWeek&&s.started){newCareerSource=s;modal('new-career');return false}
+ if(a==='new-career-confirm'){
+  if(parked||originalWeek||!dialog.open||dialogKey!=='new-career'||newCareerSource!==s)return false
+  newCareerSource=null;const old=s;Agents.stop(old);Flow.hush();Mic.leave();Debrief.reset();s=fresh();s.player=old.player;Career.init(s)
+  s.roster=JSON.parse(JSON.stringify(old.roster||{}));s.castNotes=JSON.parse(JSON.stringify(old.castNotes||{}));dialog.close();beginOnboarding();return
+ }
+ if(a==='dismiss'&&dialogKey==='new-career')newCareerSource=null
+ if(a==='input-exit'&&parked){s=parked;parked=null;screen='menu';dialog.close();return}
+ if(a==='input-exit'&&originalWeek){s=originalWeek;originalWeek=null;Debrief.reset('why');Flow.hush();dialog.close();return}
+ if(a==='input-new'&&!parked&&!originalWeek&&typeof InputGuard!=='undefined'&&InputGuard.ended(s)){
+  const old=s;s=fresh();Career.inherit({...old,careerResult:{ended:true,fired:true,endTitle:'Dismissed for repeated misconduct',exit:'conduct',story:'Marcus ended the run after three warnings for direct personal abuse.'}},s);s.roster=old.roster;s.castNotes=old.castNotes;screen='game';dialog.close();beginOnboarding();return
+ }
+ if(typeof InputGuard!=='undefined'&&InputGuard.ended(s)&&!['menu','start','settings','saves','device-download','save-export','dismiss','input-exit','input-new'].includes(a))return false
  if(a==='dismiss'&&dialogKey.startsWith('device-')){dialog.close();return false}
  if(a==='device-download'||a==='device-original'){
   if(parked||originalWeek||Saves.linked())return false
@@ -368,6 +398,11 @@ function action(a,id){
    return false
  }
  if(dialog.open){if(dialogKey==='people')Flow.leaveHR();lastPrompt={state:s,minute:s.min};dialog.close()}
+ if(a==='dir-pick'||a==='dir-confirm'||a==='dir-cancel')return Director.act(s,a.slice(4),id)
+ if(s.campaign&&['cp-sign','cp-file'].includes(a)){
+  const x=s.campaign,body=a==='cp-sign'?x.draft:[x.metric,x.next].filter(Boolean).join(' ')
+  if(inspectInput(s,body,{kind:'note',recipient:'sofia'}))return false
+ }
  if(a==='saves'||a.startsWith('save-')){
    if(parked||originalWeek)return false
    if(a==='saves'){modal('saves');return false}

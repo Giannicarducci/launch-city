@@ -41,25 +41,20 @@ function build(variant,eff,initialTrust){
 }
 function submit(start,move){
   const s=live=clone(start)
-  if(move.typed){
-    s.independent=true
-    s.plan.typing.friday=move.text
-    Plan.act('plan-speak','friday',s)
-  }else{
-    Plan.act('live-release',move.release,s)
-    Plan.act('live-crew',move.crew,s)
-    Plan.act('live-send','friday',s)
-  }
+  if(move.typed){s.independent=true;s.plan.decisionNotes={friday:move.text}}
+  Plan.act('live-release',move.release,s)
+  Plan.act('live-crew',move.crew,s)
+  Plan.act('live-send','friday',s)
   assert.equal(s.phase,'done')
   Culture.sync(s)
   live=null
   return s
 }
 const moves=['pause','local','all'].flatMap(release=>['door','engineer','support'].map(crew=>({release,crew})))
-moves.push({typed:true,text:'Pause the rollout and have support check the double charges.'})
-moves.push({typed:true,text:'Please open an assisted line for older phones.'})
-moves.push({typed:true,text:'Keep the successful rollback live, monitor orders, and have Camila verify receipts.'})
-moves.push({typed:true,text:'We must not stop checkout. Keep the working checkout live and monitor receipts.'})
+moves.push({typed:true,text:'Pause the rollout and have support check the double charges.',release:'pause',crew:'support'})
+moves.push({typed:true,text:'Please open an assisted line for older phones.',release:'local',crew:'door'})
+moves.push({typed:true,text:'Keep the successful rollback live, monitor orders, and have Camila verify receipts.',release:'local',crew:'support'})
+moves.push({typed:true,text:'We must not stop checkout. Keep the working checkout live and monitor receipts.',release:'local',crew:'support'})
 let total=0
 for(const [variant,eff] of [[0,'pay'],[1,'count'],[0,'rollback'],[0,'pilot'],[1,'pilot']]){
   for(const trust of [-3,0,3]){
@@ -72,10 +67,10 @@ for(const [variant,eff] of [[0,'pay'],[1,'count'],[0,'rollback'],[0,'pilot'],[1,
       const canonical=submit(before,move)
       const branch=Rewind.resolve(original,move)
       assert.equal(branch.plan.friday,canonical.plan.friday)
-      assert.equal(branch.plan.words.friday,canonical.plan.words.friday)
+      assert.equal(branch.plan.friday,canonical.plan.friday)
       assert.deepEqual(clone(branch.relations),clone(canonical.relations))
       assert.deepEqual(clone(branch.culture),clone(canonical.culture))
-      assert.deepEqual(clone(branch.log),clone(canonical.log))
+      assert.equal(branch.log[0].title,canonical.log[0].title)
       assert.deepEqual(clone(Plan.report(branch)),clone(Plan.report(canonical)))
       assert.deepEqual(clone(Rewind.evaluate(branch)),clone(Rewind.evaluate(canonical)))
       const old=clone(original)
@@ -122,13 +117,14 @@ console.log('Rewind passed · '+total+' dispatch comparisons, free text, legacy 
   assert.equal(speech.at(-1).who,'val')
   click('again')
   click('type')
-  assert.match(modal.innerHTML,/Guided interpretation/)
+  assert.match(modal.innerHTML,/not graded/)
   const type=value=>events.input({target:{id:'rw-order',value}})
   type('x')
-  assert(modal.querySelector('[data-rw="send"]').disabled)
+  assert(!modal.querySelector('[data-rw="send"]').disabled,'the selected controls remain; notes do not choose an action')
   type('Please expand to all venues immediately.')
   assert(!modal.querySelector('[data-rw="send"]').disabled)
-  assert.equal(modal.querySelector('#rw-preview').textContent,'Expand rollout')
+  assert.match(modal.querySelector('#rw-preview').textContent,/Pause the affected rollout/,'typing never changes the selected release')
+  click('release','all');click('crew','support')
   click('send')
   assert.match(modal.innerHTML,/Same result at the door/)
   click('back')

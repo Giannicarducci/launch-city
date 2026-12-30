@@ -140,13 +140,34 @@ function sign(s){
  go(s,x.step===4?'file':'desk')
  return true
 }
+// Authored handoff decisions carry the check. Free-form notes never earn points.
+function handoffChoices(s){
+ const subjects={
+  2:['Organizers completing the core task in a matched pilot','Repeat use by the intended organizers after the pilot','Total visits to the launch page','the organizer task and repeat use'],
+  3:['Incremental customer activity and contribution after every cost','Repeat customer activity in comparable experiment groups','Total campaign views without a comparison group','the experiment groups, customer activity and full cost'],
+  4:['Qualified shift coverage within rest and staffing limits','Customer handoffs completed with the agreed staffing cover','Number of candidates contacted, regardless of coverage','the staffed shifts, rest limits and customer handoffs'],
+  5:['Customer obligations covered within the cash and engineering limits','Portfolio delivery after the modelled shock and protected reserve','Share of the budget spent, regardless of obligations','the obligations, engineering capacity and protected reserve'],
+  6:['Lowest cash balance with approved rights and operational cover','First-month delivery against the signed integration terms','Headline deal value without cash timing or delivery checks','the signed rights, integration cover and lowest cash balance'],
+  7:['Lowest cash balance before receipts with authorized funding','Protected customer coverage through the agreed recovery dates','Closing cash alone, ignoring earlier payment dates','the cash trough, authorized receipts and protected coverage'],
+  8:['A deliverable customer promise with a funded year and willing lead','Stress-tested runway and majority control under the signed charter','Follower count as proof that the charter can operate','the customer promise, runway, control and willing lead']
+ }[s.campaign.level]
+ return {
+  metric:[{id:'outcome',label:subjects[0],score:1},{id:'retention',label:subjects[1],score:1},{id:'attention',label:subjects[2],score:0}],
+  next:[
+   {id:'verify',label:'At the next Monday review, compare '+subjects[3]+' with the agreed plan; hold wider commitments if a required check fails.',score:1},
+   {id:'narrow',label:'Before the next commitment, recheck '+subjects[3]+' with the owner; narrow or renegotiate any uncovered work.',score:1},
+   {id:'expand',label:'Approve wider commitments now and wait until the next quarter to check '+subjects[3]+'.',score:0}
+  ]
+ }
+}
 function ship(s){
  const x=s.campaign
  if(x.done||x.step!==4)return false
  const result=mod(s).result(s)
  if(!Reach.ready(s)){G.toast('Review the response to the social post before you file.');return false}
  if(!result.complete){G.toast('Finish the Workbench first.');return false}
- if(x.read.length<1||!x.read.includes(x.source)||!x.owner||!x.next.trim()||!x.metric.trim()){G.toast('Attach a source and add an owner, a measure and a follow-up.');return false}
+ const choices=handoffChoices(s),measure=choices.metric.find(v=>v.id===x.handoffMetric),follow=choices.next.find(v=>v.id===x.handoffNext)
+ if(x.read.length<1||!x.read.includes(x.source)||!x.owner||!measure||!follow){G.toast('Attach a source, name an owner and choose both handoff checks. Notes are optional.');return false}
  if(x.owner!=='player'&&!staff(s).includes(x.owner)){G.toast('Your handoff owner is unavailable. Choose a new owner.');return false}
  const c=scenario(s),w=s.world,p=s.career
  People.close(s)
@@ -164,14 +185,11 @@ function ship(s){
  const decisions=x.picks.reduce((n,j,i)=>n+c.stages[i].options[j].score,0)
  const evidence=Math.min(2,x.read.length)
  const activity=Math.min(2,team.length)
- // Match whole words so “money” cannot masquerade as Monday or “discount” as a count.
- const measure=/\d|%|\b(?:rates?|time|count|share|per|days?|hours?|weeks?|months?|minutes?|ratio|total|median|average|retention|conversion|churn|revenue|latency)\b/i
- const when=/\b(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|today|tomorrow|before|after|daily|weekly|monthly|quarter|noon|tonight|next (?:week|month|sprint|quarter|shift|review))\b|\d/i
- const proof=Number(x.metric.trim().length>=8&&/[a-z]{3}/i.test(x.metric)&&measure.test(x.metric))+Number(x.next.trim().length>=12&&when.test(x.next)&&/\b(?:check|recheck|compare|review|stop|test|halt|pause|assess|verify|audit|validate|roll|call|monitor|report|measure|return|revisit|reconcile|hold|track|inspect|repeat|meet|close|cut|escalate|confirm|watch|switch|freeze|revert|cancel|survey|examine|count|read|look|ask|pull|evaluate|share|change|reduce|publish|retry|decide|approve|expand|run|contact|follow|restart|interview|drop)\b/i.test(x.next))
+ const proof=measure.score+follow.score
  const grading=[['Judgment',decisions,8],['Workbench',result.score,4],['Sources checked',evidence,2],['Team leadership',activity,2],['Handoff',proof,2]]
  const score=grading.reduce((n,g)=>n+g[1],0)
  const critical=score<8||[w.trust,w.morale,w.quality].some(n=>n<=5)
- const qualify=!social?.failure&&score>=13&&decisions>=5&&evidence>=2&&activity>=1&&result.score>=2&&charterReady&&!critical
+ const qualify=!social?.failure&&score>=13&&decisions>=5&&evidence>=2&&activity>=1&&proof===2&&result.score>=2&&charterReady&&!critical
  const needs=[]
  if(social?.failure)needs.push(social.note)
  if(decisions<5)needs.push('Revisit the trade-offs. Earn at least five of eight judgment points.')
@@ -182,7 +200,8 @@ function ship(s){
  if(breach)needs.push('Reopen the charter. A signed decision contradicts the customer promise, data permissions, voting terms or release agreement.')
  if(declined)needs.push('Confirm interest with your candidate or budget for the external specialist.')
  if(score<13)needs.push('Earn 13 of 18 points overall.')
- if(proof<2)needs.push('Name a measurable target and a dated follow-up in the handoff.')
+ if(!measure.score)needs.push('Choose a handoff measure that checks the customer or operating result. Attention or spending alone does not establish delivery.')
+ if(!follow.score)needs.push('Check the agreed limits with the owner before widening commitments. Waiting until next quarter leaves the current risk uncovered.')
  if(critical&&score>=8)needs.push('Restore trust, quality and morale above five.')
  const recovery=p.pip===true
  const fired=w.cash<=2000||(recovery&&!qualify)
@@ -195,7 +214,7 @@ function ship(s){
  const change=(social?.rep||0)+(qualify?(recovery?1:score>=16?6:3):(critical?-7:-2))
  p.pip=!fired&&critical;p.rep=cap(p.rep+change);p.reserve=w.cash;p.funding=cap(Math.round(w.cash/100));p.weeks=x.week
  const title=fired?'You’re fired':champion?(role==='Founder'?'An independent company':'You kept the board’s mandate'):promoted?'Promoted to '+roles[x.level+1]:critical?'Final warning':recovery?'Recovery complete':qualify?'One more qualifying review':'A second chance'
- const rec={id:x.id,title,creditBefore,credits:x.credits,level:x.level,week:x.week,role,route:result.route||'',mission:c.title,artifact:c.artifact,objective:c.objective,score,grading,critical,qualify,needs,promoted,champion,fired,reason,rep:p.rep,opening:x.opening,cash:w.cash,team:team.map(a=>a.label),evidence:x.read.map(j=>c.sources[j].label+' — '+c.sources[j].text),decisions:x.picks.map((j,i)=>({title:c.stages[i].title,...Object.fromEntries(['label','score','why'].map(k=>[k,c.stages[i].options[j][k]])),note:x.notes[i]})),lines:result.lines||[],summary:result.summary,source:c.sources[x.source].label,owner:name(x.owner),metric:x.metric.trim(),next:x.next.trim(),outcome:qualify?c.success:c.failure,company:LivingCo.summary(s),cost:extra}
+ const rec={id:x.id,title,creditBefore,credits:x.credits,level:x.level,week:x.week,role,route:result.route||'',mission:c.title,artifact:c.artifact,objective:c.objective,score,grading,critical,qualify,needs,promoted,champion,fired,reason,rep:p.rep,opening:x.opening,cash:w.cash,team:team.map(a=>a.label),evidence:x.read.map(j=>c.sources[j].label+' — '+c.sources[j].text),decisions:x.picks.map((j,i)=>({title:c.stages[i].title,...Object.fromEntries(['label','score','why'].map(k=>[k,c.stages[i].options[j][k]])),note:x.notes[i]})),lines:result.lines||[],summary:result.summary,source:c.sources[x.source].label,owner:name(x.owner),metric:measure.label,next:follow.label,metricNote:String(x.metric||'').trim(),nextNote:String(x.next||'').trim(),handoffAssessment:'structured-v1',handoffChoices:{metric:measure.id,next:follow.id},outcome:qualify?c.success:c.failure,company:LivingCo.summary(s),cost:extra}
  rec.cashLines=[['Operations and daily choices',deskNet+(x.reach?.post?.cost||0)],['Workbench credit or charge',result.effects?.cash||0],['HR headcount and cover',-extra],['Social spend and returns',social?social.effects.cash-x.reach.post.cost:0]]
  rec.lines=[...rec.lines,...rec.cashLines.map(([name,v])=>name+' · '+money(v))]
  if(social){rec.social=social;rec.lines=[...rec.lines,...social.lines];if(social.failure)rec.outcome=social.note}
@@ -230,7 +249,7 @@ function ship(s){
  return true
 }
 function sample(v,s){
- return ['LEVEL '+v.level+' · '+v.role+' · Week '+calendarWeek(s,v.week),v.mission+' / '+v.artifact,v.objective,'Sources',...v.evidence,'Decisions',...v.decisions.map(d=>[d.title,d.label,d.note,d.why].filter(Boolean).join(' — ')),'Workbench',...v.lines,v.summary,'Team decisions',...(v.team.length?v.team:['No recorded interventions.']),'Handoff · '+v.owner,'Source · '+v.source,'Measure · '+v.metric,'Next · '+v.next,'Review · '+v.title+' · '+v.score+'/18',v.outcome,v.company,...v.needs].join('\n\n')
+ return ['LEVEL '+v.level+' · '+v.role+' · Week '+calendarWeek(s,v.week),v.mission+' / '+v.artifact,v.objective,'Sources',...v.evidence,'Decisions',...v.decisions.map(d=>[d.title,d.label,d.note,d.why].filter(Boolean).join(' — ')),'Workbench',...v.lines,v.summary,'Team decisions',...(v.team.length?v.team:['No recorded interventions.']),'Handoff · '+v.owner,'Source · '+v.source,'Measure · '+v.metric,'Next · '+v.next,...(v.handoffAssessment?['Handoff check · authored selections; notes are not graded',...(v.metricNote?['Optional measure note · '+v.metricNote]:[]),...(v.nextNote?['Optional follow-up note · '+v.nextNote]:[])]:[]),'Review · '+v.title+' · '+v.score+'/18',v.outcome,v.company,...v.needs].join('\n\n')
 }
 function exportText(s,all){
  const x=s.campaign
@@ -257,6 +276,7 @@ function chat(s){
  const ask=(questions.get(x)||'').trim()
  if(!ask){G.toast('Write your question first.');return false}
  if(/hara+s+|arra+s+|assault|retaliat|sexual|confidential|unwanted|unwelcome|abuse|misconduct|unsafe|acos[oa]|discriminat|private check.in/i.test(ask)){questions.delete(x);x.question='';G.save();G.render();People.act(s,'show','care');return false}
+ if(G.inspectInput?.(s,ask,{kind:'coworker question',recipient:k}))return false
  const history=x.qna[k]||[],line=LivingCo.ask(s,k)
  if(x.level===8&&['cesarino','jules'].includes(k)&&/hire|join|offer|interest|appoint|lead role|take the|accept|willing|recruit|take on|open to/i.test(ask)){
    x.qna[k]=[...history,{ask,reply:interest(s,k),via:'Candidate response'}].slice(-8)
@@ -295,6 +315,8 @@ function act(s,cmd,id){
  if(cmd==='sign'&&x.step<4&&id===String(x.step)&&sign(s)){G.cue('message');return}
  if(cmd==='lead'&&lead(s,id)){spend(s,5);G.cue('message');return}
  if(cmd==='talk')return chat(s)
+ if(cmd==='handoff-metric'&&handoffChoices(s).metric.some(v=>v.id===id)){x.handoffMetric=id;return}
+ if(cmd==='handoff-next'&&handoffChoices(s).next.some(v=>v.id===id)){x.handoffNext=id;return}
  if(cmd==='owner'&&(id==='player'||staff(s).includes(id))){x.owner=id;return}
  if(cmd==='cite'&&/^[0-3]$/.test(id)&&x.read.includes(+id)){x.source=+id;x.sourceChosen=true;return}
  if(cmd==='file'&&id===x.id&&ship(s))return
@@ -308,7 +330,7 @@ function scorebar(s){
 function workcount(s){return s.world.interventions.filter(v=>v.week===s.campaign.week).length}
 function standard(s){
  const x=s.campaign
- return '<details class="cp-rules"><summary>How your work is assessed</summary><p>Each signed decision earns up to two points. The Workbench earns four. Two distinct sources and two team actions earn four more. The handoff earns one point for a specific measure and one for a dated action such as compare, audit or pause. These two checks use wording patterns. Your free-form rationale is included in your portfolio.</p><p>Earn 13/18, including five decision points, '+(x.level===8?'four charter checks and a willing lead':'two Workbench points')+', two sources and one team action. Overloading support or doubling down on heavy losses can hold a promotion. A missed social target with a loss above $200 caps the week at one credit. Two consecutive campaigns below half their targets also cap the second week at one credit. Advance with two credits. A qualifying week earns one credit, or both at 16+ unless capped. A recovery week clears a warning without earning credit. You have '+x.credits+' of two credits.</p><p>Below eight points, or a closing trust, morale or quality score of five or less, brings a warning. Your next review must qualify to keep your job. Recovery restores your standing. Closing with $2,000 or less ends your employment immediately.</p></details>'
+ return '<details class="cp-rules"><summary>How your work is assessed</summary><p>Each signed decision earns up to two points. The Workbench earns four. Two distinct sources and two team actions earn four more. The handoff checks your selected result measure and dated follow-up, one point each. Both checks must fit the work for this review to qualify. Optional notes are included in your portfolio and earn no points; their wording is not semantically assessed.</p><p>Earn 13/18, including five decision points, '+(x.level===8?'four charter checks and a willing lead':'two Workbench points')+', two sources, one team action and both handoff checks. Overloading support or doubling down on heavy losses can hold a promotion. A missed social target with a loss above $200 caps the week at one credit. Two consecutive campaigns below half their targets also cap the second week at one credit. Advance with two credits. A qualifying week earns one credit, or both at 16+ unless capped. A recovery week clears a warning without earning credit. You have '+x.credits+' of two credits.</p><p>Below eight points, or a closing trust, morale or quality score of five or less, brings a warning. Your next review must qualify to keep your job. Recovery restores your standing. Closing with $2,000 or less ends your employment immediately.</p></details>'
 }
 function brief(s){
  const c=scenario(s),x=s.campaign,row=c.stages[x.step]
@@ -355,7 +377,8 @@ function aside(s){
  [['evidence',x.read.length>=2,'Evidence',x.read.length+' / 4'],['team',workcount(s)>=1,'Team actions',workcount(s)],['desk',x.step===4,'Decisions',x.step+' / 4'],['lab',lab.complete,'Workbench',lab.complete?'Ready':'Open'],['file',x.done,'Handoff',x.done?'Filed':'Draft']].map(([id,on,t,v])=>b('tab',id,'<span>'+(on?'✓ ':'')+t+'</span><b>'+v+'</b>','cp-check'+(on?' cp-good':''))).join('')+standard(s)+'</section>'+feed(s,4)+'</aside>'
 }
 function handoff(s){
- const c=scenario(s),x=s.campaign,r=mod(s).result(s)
+ const c=scenario(s),x=s.campaign,r=mod(s).result(s),choices=handoffChoices(s)
+ const pick=(field,title)=>'<h3>'+title+'</h3><div class="cp-options" role="group" aria-label="'+title+'">'+choices[field].map(v=>'<button type="button" class="'+(x[field==='metric'?'handoffMetric':'handoffNext']===v.id?primary:'cp-btn')+'" data-a="cp-handoff-'+field+'" data-id="'+v.id+'" aria-pressed="'+(x[field==='metric'?'handoffMetric':'handoffNext']===v.id)+'">'+e(v.label)+'</button>').join('')+'</div>'
  return '<section class="cp-box">'+capline('Friday · Work sample')+'<h2>'+e(c.artifact)+'</h2>'+
  (x.step<4?'<p>Finish the '+(4-x.step)+' outstanding decision'+(x.step===3?'':'s')+' before filing.</p>'+b('tab','desk','Open decisions'):'')+
  (x.step===4&&!workcount(s)?'<p class="cp-warning">You missed this week’s team action. The handoff still counts as a work sample, but this review cannot qualify.</p>':'')+
@@ -364,8 +387,11 @@ function handoff(s){
  charter(s)+'<div class="cp-note"><b>Workbench · '+(r.complete?'Complete':'In progress')+'</b><p>'+e(r.summary)+'</p>'+b('tab','lab',r.complete?'View work':'Open Workbench','cp-link')+'</div>'+
  '<h3>Attach a verified source</h3>'+(x.read.length?'<div class="cp-options">'+x.read.map(j=>b('cite',j,e(c.sources[j].label),x.source===j?primary:'cp-btn')).join('')+'</div>':b('tab','evidence','Check evidence'))+
  '<h3>Name the follow-up owner</h3><div class="cp-options">'+['player',...staff(s)].map(k=>b('owner',k,e(name(k)),x.owner===k?primary:'cp-btn')).join('')+'</div>'+
- '<label>What result would you measure?<textarea rows="2" maxlength="260" data-cp="metric" placeholder="Name a measure, a target and a limit.">'+e(x.metric)+'</textarea></label>'+
- '<label>When will you check it and what happens next?<textarea rows="2" maxlength="260" data-cp="next" placeholder="Name the day, the check and what you’ll do if it fails.">'+e(x.next)+'</textarea></label>'+
+ '<p>Choose one result measure and one follow-up. These authored actions are checked for fit with this role. Notes are optional and earn no points.</p>'+
+ ((x.metric||x.next)&&!x.handoffMetric&&!x.handoffNext?'<p class="cp-note">Your earlier notes are kept below. Choose the handoff actions before filing; notes alone do not satisfy the checks.</p>':'')+
+ pick('metric','What result would you measure?')+pick('next','When will you check it and what happens next?')+
+ '<label>Optional measure note · not graded<textarea rows="2" maxlength="260" data-cp="metric" placeholder="Add your own explanation if useful.">'+e(x.metric||'')+'</textarea></label>'+
+ '<label>Optional follow-up note · not graded<textarea rows="2" maxlength="260" data-cp="next" placeholder="Add context for the receiving owner if useful.">'+e(x.next||'')+'</textarea></label>'+
  standard(s)+'<p>Signing is final. Your work and the outcome will enter your portfolio.</p>'+b('file',x.id,'File handoff and see review',primary,!r.complete||x.step<4||!!(!Reach.ready(s)))+'</section>'
 }
 function portfolio(s){

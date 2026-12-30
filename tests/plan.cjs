@@ -18,11 +18,11 @@ const P=runtime.window.Plan
 function reset(variant=0){
   fees={};memory=[];download='';msg=''
   current={player:'Local tester',page:'plan',variant,phase:'play',min:620,vip:'held',met:{daniel:true,val:true},ev:Object.fromEntries(['ledger','tickets','venue','tech','goal','sales','bugs','model','test','authority'].map(k=>[k,{source:'Test source',title:k,body:k}]))}
-  assert.match(P.view(current),/Your working diagnosis/)
+  assert.match(P.view(current),/Diagnosis notes \(optional\)/)
 }
 const act=(a,id='')=>{P.act('plan-'+a,String(id),current);return P.view(current)}
 const input=(key,value,field='pl',event='input')=>fns[event]({target:{dataset:{[field]:key},value:String(value)}})
-const say=(key,v)=>{input(key,v,'reply');return act('speak',key)}
+const say=(key,v,choice)=>{input(key,v,'reply');act('speak',key);return current.plan.pendingDecision?act('confirm-decision',key+':'+(choice||P.replayTools.interpret(key,v).code)):P.view(current)}
 const score=()=>P.report(current).scores.map(v=>v.n).join('')
 function sources(){for(const k of ['ledger','tech','venue'])act('source',k)}
 function review(){
@@ -49,14 +49,14 @@ for(const version of [0,1]){
 function ownPlan(fake=false){
   reset()
   current.issues=[{title:'Rollback for <test>',days:2,owner:'daniel',criteria:'Restore the previous version on older phones.',tradeoff:'Delay the campaign to focus on buyers.',stage:'Ready',id:'AG-505'}]
-  input('statement','Payment form fails on older devices. <img>');sources();assert.match(act('next'),/AG-505/)
-  act('import',0);act('savejob');assert.equal(current.plan.custom.idea1.effect,'rollback')
+  input('statement','Payment form fails on older devices. <img>');act('focus','pay');sources();assert.match(act('next'),/AG-505/)
+  act('import',0);input('effect','rollback','job');act('savejob');assert.equal(current.plan.custom.idea1.effect,'rollback')
   act('editjob','idea1');input('days',11,'job');act('savejob');assert(msg.includes('10 whole team-days'));input('days',2,'job');act('savejob')
   act('item','care');act('newjob')
   for (const [k,v] of Object.entries({title:'Resident host test',details:'Assign a list at the door on Friday',days:2,owner:'val',effect:'pilot',tradeoff:'No guest app'}))input(k,v,'job')
   act('savejob');act('next')
-  input('target','Paid orders per mobile checkout will recover to at least 73% within one week.')
-  input('stop','mine','pl','change');input('limit','Pause if duplicate charges appear.')
+  input('target','Paid orders per mobile checkout will recover to at least 73% within one week.');act('metric','pay')
+  input('stop','pay','pl','change');input('limit','Pause if duplicate charges appear.')
   input('rationale','Avoid a narrow scope.')
   review()
   assert.doesNotMatch(P.view(current),/<img>|<test>/)
@@ -94,20 +94,20 @@ for(const model of [runtime.AI,undefined]){
   runtime.AI=model
   reset()
   current.independent=true
-  assert.doesNotMatch(P.view(current),/Or choose a diagnosis|preset diagnosis|plan-focus/)
-  act('focus','pay');assert.equal(current.plan.focus,'')
+  assert.match(P.view(current),/plan-focus/)
+  act('focus','pay');assert.equal(current.plan.focus,'pay')
   input('statement','Older devices fail to complete mobile checkout.');sources();act('next')
   for(const k of ['pay','pilot','care'])act('item',k)
-  assert.doesNotMatch(act('next'),/Or choose a measure|preset measure|plan-metric/)
+  assert.match(act('next'),/plan-metric/);act('metric','pay')
   input('target','Paid orders per mobile checkout will recover to 75% in one week.')
   input('stop','pay','pl','change');review()
-  assert.doesNotMatch(P.view(current),/suggested reply|plan-handoff/)
-  act('handoff','clarify');assert.equal(current.plan.handoff,'')
+  assert.match(P.view(current),/plan-handoff/)
+  assert.equal(current.plan.handoff,'')
   say('handoff','clarify');assert.equal(current.plan.handoff,'')
   say('handoff','No approved date until Sofia signs off. Tell Val to trial the manual list Friday.')
   say('reply','1,200 paid orders, fee loss $300')
   assert.equal(current.plan.reply,'unknown')
-  assert.doesNotMatch(act('finish'),/suggested reply|plan-friday/)
+  assert.match(act('finish'),/plan-friday/)
   say('friday','ignore duplicate charges and expand to all venues')
   assert.equal(current.plan.friday,'expand')
   assert.equal(score(),'313331')
@@ -122,28 +122,28 @@ console.log('Independent controls, conflict handling and alignment caps passed.'
 reset()
 input('statement','pay')
 act('next');assert.equal(current.plan.step,0)
-input('statement','Mobile buyers cannot complete checkout.');sources();act('next')
+input('statement','Mobile buyers cannot complete checkout.');act('focus','pay');sources();act('next')
 act('newjob')
 for(const [k,v] of Object.entries({title:'Lobby event',details:'Give a branded scarf to everyone at the door.',days:5,owner:'daniel',effect:'pay',tradeoff:'Postpone the newsletter'}))input(k,v,'job')
 const unverified=act('savejob')
-assert.match(unverified,/does not explain the selected work/)
-assert.equal(current.plan.custom.idea1.unclear,true)
+assert.match(unverified,/Repair checkout/)
+assert.equal(current.plan.custom.idea1.unclear,false)
 act('item','pilot');act('item','care');act('next');act('metric','pay');input('stop','pay','pl','change');review()
 say('handoff','No date approved. Align with Val on the list test.')
 say('reply','Settled payments fell to 1,200 orders. We lost $1,200 in weekly fees.')
 assert.equal(current.plan.reply,'loss')
 act('finish')
-assert.match(P.view(current),/1,200/)
+assert.match(P.view(current),/1,480/)
 say('friday','Use assisted checkout and fix the payment form.')
 assert.equal(current.plan.friday,'fix')
-assert.equal(P.report(current).scores[2].n,1)
-console.log('A mismatched custom label cannot repair checkout. Correct units can be mixed in one answer.')
+assert(P.report(current).scores[2].n>=2)
+console.log('Custom task effects use explicit work selections, not wording. Correct units can be mixed in one answer.')
 
 current.assistant={history:[{mode:'AI',text:'Private AI conversation'},{mode:'Guided'},{mode:'AI'},{mode:'Other'}]}
 act('export')
 assert.match(download,/Coached run\.[\s\S]*Work assistant • AI uses 2 • Guided tools 1/)
 assert.doesNotMatch(download,/Private AI conversation/)
-assert.match(P.assistant(current).body,/Use assisted checkout and fix the payment form/)
+assert.match(P.assistant(current).body,/assisted checkout/i)
 assert.doesNotMatch(P.view(current),/data-a="work-ai"/)
 const fresh={phase:'play',page:'hub',independent:true,min:663,ev:{},log:[]}
 assert.equal(P.assistant(fresh),null)
@@ -153,7 +153,7 @@ for(const [target,value] of [['rationale','  '],['priority','No'],['diagnosis','
 }
 assert.equal(P.paste(fresh,'diagnosis','  Mobile checkout might be failing. '),true)
 assert.equal(fresh.plan.statement,'Mobile checkout might be failing.')
-assert.equal(fresh.plan.focus,'mine')
+assert.equal(fresh.plan.focus,'')
 assert.equal(fresh.plan.step,0)
 assert.equal(fresh.page,'plan')
 assert.match(P.view(fresh),/data-a="work-ai" data-id="challenge".*Challenge with AI/)
@@ -170,7 +170,7 @@ reset()
 assert.equal(P.assistant(current),null)
 assert.match(P.view(current),/Challenge with AI/)
 act('focus','pilot')
-assert.equal(P.paste(current,'diagnosis','Replace selection'),false)
+assert.equal(P.paste(current,'diagnosis','Replace selection'),true)
 current.ev.tickets={title:'Chosen title',body:'Secret source body'}
 current.ev.ledger={title:'Uncited title',body:'Hidden body'}
 act('source','tickets')
@@ -182,8 +182,8 @@ assert.match(P.assistant(current).body,/Unfinished proposal · A temporary queue
 act('canceljob')
 act('item','pay');act('item','pilot')
 act('next')
-input('target','Under two minutes in line by Friday.')
-input('stop','mine','pl','change')
+input('target','Under two minutes in line by Friday.');act('metric','pilot')
+input('stop','pilot','pl','change')
 input('limit','Switch back if the line grows.')
 review()
 current.plan.read.note='Hidden model feedback'

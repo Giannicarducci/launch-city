@@ -179,6 +179,9 @@ function week({passive=false,poor=false,priv=false,route='',closing=0,steady=fal
  stale('file',x.id)
  write('next',poor?'Money is tight':'On Monday, compare the first cohort with controls.')
  resume()
+ cp('handoff-metric',poor?'attention':'outcome')
+ stale('file',x.id)
+ cp('handoff-next',poor?'expand':'verify')
  if(absent){
    // A valid owner can become unavailable even after the last product decision.
    cp('owner','javi')
@@ -358,6 +361,7 @@ function finalChecks(seed){
   cp('lab','sign')
   tab('file');cp('owner','player')
   write('metric','12 rooms per region');write('next','Next Friday, test partner access.')
+  cp('handoff-metric','outcome');cp('handoff-next','verify')
   cp('file',x.id)
   const r=state().campaign.review
   assert(r.score>=16)

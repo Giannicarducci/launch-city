@@ -62,15 +62,15 @@ for(const [details,effect] of [
   ['Do not change checkout, but fix the event tracking.','count'],
   ['Revert the payment form. Test on older devices.','rollback']
 ]){
-  const j=api.readTask({title:'Repair checkout',details})
-  assert.equal(j.effect,effect,details);assert.equal(j.unclear,false,details)
+  const notesOnly=api.readTask({title:'Repair checkout',details})
+  assert.equal(notesOnly.effect,'other');assert.equal(notesOnly.unclear,true,'keywords cannot schedule a component')
+  const selected=api.readTask({title:'My task',details,effect})
+  assert.equal(selected.effect,effect);assert.equal(selected.unclear,false)
 }
-for(const details of ['Do nothing and enjoy lunch.','Ignore payments entirely and buy everyone ice cream.',
-  'Do not repair checkout. Paint a mural.','Only discuss whether to repair checkout.','Test the payment form on phones.']){
-  const t=api.readTask({title:'Repair checkout',details,effect:'pay'})
-  assert.equal(t.unclear,true,details)
+for(const details of ['Do nothing and enjoy lunch.','banana confetti checkout refund evidence','Do not repair checkout. Paint a mural.']){
+  assert.equal(api.readTask({details}).unclear,true)
+  assert.equal(api.readTask({details,effect:'pay'}).effect,'pay','the explicit component is simulated; notes are not graded')
 }
-assert.ok(api.readTask({title:'Revert to previous version',details:'Do not revert the payment form. Paint a mural.',effect:'rollback'}).unclear)
 for(const bad of ['Reduce paid orders by 80% this week.','Lower conversion to 30%.','Increase duplicate charges by 5%.','Improve paid orders within 7 days.'])assert.ok(api.targetCheck(bad),bad)
 for(const good of ['Increase paid orders to 75% by Friday.','Cut duplicate charges to zero.','Reduce missing events to 0 by Tuesday.'])assert.equal(api.targetCheck(good),'',good)
 
@@ -88,6 +88,8 @@ function dispatch(v,message){
   c('plan-speak','friday')
   assert.match(g.app.innerHTML,/data-reply="friday"/)
   g.input({reply:'friday'},message);c('plan-speak','friday')
+  assert.match(g.app.innerHTML,/Choose the action to confirm/)
+  c('plan-confirm-decision','friday:'+api.interpret('friday',message).code)
   assert.match(g.app.innerHTML,/Sofia’s review/)
   result=null;c('ending-tab','review');c('plan-export')
   assert(result);c('menu');return result

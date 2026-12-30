@@ -294,6 +294,7 @@ function ask(s,k){
  if(!live(s,k)||AI.busy)return false
  const x=s.company,q=String(document.getElementById('oc-question')?.value??x.drafts?.[k]??'').trim().slice(0,360)
  if(!q||s.min>715){G.modal(k);G.toast(q?'Leave five minutes for a reply.':'Type a message first.');return false}
+ if(G.inspectInput?.(s,q,{kind:'message',recipient:k}))return false
  const rows=thread(s,k),p=cast[k],at=s.min,intent=interpret(s,k,q),bond=warmth(s,k)
  const brief=Company.context(s,k),progress=status(s,k)
  const history=rows.slice(-4).map(m=>({you:m.q,colleague:m.a}))

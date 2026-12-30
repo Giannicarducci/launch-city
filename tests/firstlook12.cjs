@@ -94,7 +94,7 @@ for(const {level,draw,social,steps} of archive){
  const [creative,channel,objective,response,call]=social.split(' ')
  const actions=['map','practice:'+level,'tab:reach','reach:creative-'+creative,
   'reach:channel-'+channel,'reach:objective-'+objective,'reach:post','reach:'+response,
-  ...(call?['reach:call-'+call]:[]),'tab:desk',...steps.split(' ')]
+  ...(call?['reach:call-'+call]:[]),'tab:desk',...steps.split(' ').flatMap(token=>token.startsWith('file:')?['handoff-metric:outcome','handoff-next:verify',token]:[token])]
  const click=token=>{
   const [action,id='']=token.split(':')
   const buttons=[...screen().matchAll(/<button\b[^>]*>/g)].map(m=>m[0])

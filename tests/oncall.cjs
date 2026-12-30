@@ -102,15 +102,16 @@ for(const v of [0,1])for(const fix of [true,false])for(const scope of ['local','
 }
 {
   const s=make(0,{independent:true})
-  assert.doesNotMatch(view(s),/data-a="live-send"/)
-  act(s,'send','handoff');assert(!s.plan.handoff)
+  assert.match(view(s),/data-a="live-send"/)
   for(const [key,message] of [['handoff','Hold off on a VIP launch until approval.'],['reply','Weekly fee loss of $1,200 from 300 orders.'],['friday','Pause this rollout. Call support to help buyers.']]){
     if(key==='friday')Plan.act('plan-finish','',s)
-    assert.match(view(s),new RegExp('data-reply="'+key+'"'))
+    act(s,'type',key);assert.match(view(s),new RegExp('data-reply="'+key+'"'))
     act(s,'send',key);assert(!s.plan[key])
     input({reply:key},message)
     Plan.act('plan-speak',key,s)
-    assert.equal(s.plan.words[key],message)
+    assert(!s.plan[key],'draft is not a committed action')
+    Plan.act('plan-confirm-decision',key+':'+Plan.replayTools.interpret(key,message).code,s)
+    assert.equal(s.plan.decisionNotes[key],message)
   }
   assert.equal(s.phase,'done')
 }

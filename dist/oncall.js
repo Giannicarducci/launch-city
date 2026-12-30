@@ -14,7 +14,7 @@ const OnCall=(()=>{
   const roster={support:['camila','Support','Verify orders'],engineer:['daniel','Engineering','Match events'],door:['val','Door staff','Assist checkout']}
   const room={handoff:'The VIP date',reply:'The board update',week:'In motion',friday:'Before doors open'}
   const name={sofia:'Sofia Reyes',val:'Val Santos',marcus:'Marcus'}
-  const custom=s=>s.independent||live(s).custom[stage(s)]
+  const custom=s=>live(s).custom[stage(s)]
   function outcome(s,api){
     const f=api.followup(s)
     const d=s.plan.oncall?.dispatch, gap=f.paid!==f.logged
@@ -61,9 +61,9 @@ const OnCall=(()=>{
     return '<div class="oc-write"><label><span>In your words</span><small>'+esc(ai?AI.label():'Guided interpretation')+'</small></label>'+
       '<textarea aria-label="'+esc(hint)+'" data-reply="'+k+'" rows="2" maxlength="900" placeholder="'+esc(hint)+'">'+esc(typed)+'</textarea>'+
       '<div class="oc-readback'+(read.code?' oc-understood':'')+'" data-readback="'+k+'" aria-live="polite">'+(read.code?'Heard · ':'')+esc(read.preview)+'</div>'+
-      '<small class="oc-edit-note">Edit this interpretation by changing your words. Only sending a clear instruction counts.</small>'+
+      '<small class="oc-edit-note">This is an ungraded draft preview. Choose and confirm a supported action before it changes the simulation.</small>'+window.Plan.sceneAPI.pendingDecisionView(s,k)+
       (typeof Mic!=='undefined'?Mic.panel('decision'):'')+
-      '<div class="oc-actions">'+(!s.independent?btn('type',k,'Use controls','oc-text'):'')+
+      '<div class="oc-actions">'+btn('type',k,'Use controls','oc-text')+
       '<button type="button" class="btn" data-a="plan-speak" data-id="'+k+'">'+ic('send')+label(k)+'</button></div></div>'
   }
   function actions(s,k,primary,alternate='',disabled=false){
@@ -213,7 +213,7 @@ const OnCall=(()=>{
     const k=stage(s),d=live(s),p=s.plan
     if(k==='week')return false
     const cmd=a.replace(/^live-/,'')
-    if(cmd==='type'&&id===k&&!s.independent)d.custom[k]=!d.custom[k]
+    if(cmd==='type'&&id===k)d.custom[k]=!d.custom[k]
     else if(cmd==='date'&&k==='handoff'&&['calendar','hold'].includes(id))d.date=id
     else if(cmd==='source'&&k==='reply'&&(id==='events'||id==='ledger'&&s.ev.ledger))d.source=id
     else if(cmd==='release'&&k==='friday'&&['pause','local','all'].includes(id))d.release=id

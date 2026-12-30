@@ -69,18 +69,18 @@ for(const variant of [0,1]){
  assert.equal(Plan.act('sprint-item','care',s),false)
 }
 start(0,true)
-assert.doesNotMatch(act('panel','evidence'),/data-sp-focus/)
-assert.doesNotMatch(act('panel','release'),/data-pl="metric"/)
-input('true','pay','spFocus','change');assert.equal(p.focus,'')
+assert.match(act('panel','evidence'),/data-sp-focus/)
+assert.match(act('panel','release'),/data-pl="metric"/)
+input('true','pay','spFocus','change');assert.equal(p.focus,'pay')
 input('statement','Payments on old phones freeze.')
 input('target','Increase paid orders to 75% by Friday.')
-check('stop','mine');input('limit','Pause if duplicate charges appear.')
+check('stop','pay');check('metric','pay');input('limit','Pause if duplicate charges appear.')
 check('owner','daniel');check('date','daily')
 s.issues=[{title:'Restore <old> form',days:2,owner:'daniel',criteria:'Revert the mobile checkout form and verify on older devices.',tradeoff:'Postpone the campaign',stage:'Ready',id:'AG-55'}]
 act('panel','work');assert.match(act('issues'),/&lt;old&gt;/)
 assert.match(act('import','0'),/AG-55/)
 assert.equal(act('item','pay').includes('AG-55'),true)
-Plan.act('plan-savejob','',s)
+input('effect','rollback','job');Plan.act('plan-savejob','',s)
 assert.equal(p.order.length,1)
 const idea=p.order[0]
 assert.match(act('edit',idea),/Edit proposal/)
@@ -90,40 +90,36 @@ act('item','care')
 assert.equal(p.order.length,1)
 act('edit',idea);input('days','2','job');Plan.act('plan-savejob','',s)
 act('item','care');act('item','learn');assert.match(show(),/Call Sofia/)
-assert.equal(p.focus,'mine');assert.equal(p.metric,'mine')
+assert.equal(p.focus,'pay');assert.equal(p.metric,'pay')
 act('submit');assert.equal(s.phase,'defense')
 console.log('Sprint board passed · both branches, drag, reorder, capacity, real evidence, memo, imported issues, independent proposals and scoring')
 
 
-// Player-defined projects and targets use the same rules in independent play.
-for(const [details,target,paid,points] of [
- ['Do nothing and enjoy lunch.','Increase paid orders to 75% by Friday.',1200,1],
- ['Ignore payments entirely and buy everyone ice cream.','Increase paid orders to 75% by Friday.',1200,1],
- ['Repair checkout on older phones and test paid orders against event logs.','Reduce paid orders by 80% this week.',1480,1],
- ['Repair checkout on older phones and test paid orders against event logs.','Increase paid orders to 75% by Friday.',1480,3]
-]){
+// Free notes cannot choose work or change grades. The explicit work control does.
+for(const details of ['Do nothing and enjoy lunch.','Ignore payments entirely and buy everyone ice cream.','Repair checkout on older phones and test paid orders against event logs.']){
   start(0,true)
-  input('statement','Mobile checkout fails on older devices.')
+  input('statement','blah blah checkout payment evidence')
+  act('submit');assert.equal(s.phase,'play');assert.equal(p.focus,'')
+  input('true','pay','spFocus','change')
   act('custom')
-  for(const [k,v] of Object.entries({title:'Repair checkout',details,owner:'daniel',days:5,tradeoff:'Forgo interviews',effect:'pay'}))input(k,String(v),'job')
-  Plan.act('plan-savejob','',s)
+  for(const [k,v] of Object.entries({title:'My task',details,owner:'daniel',days:5,tradeoff:'banana confetti'}))input(k,String(v),'job')
+  Plan.act('plan-savejob','',s);assert.equal(p.order.length,0,'prose alone cannot schedule a repair')
+  input('effect','pay','job');Plan.act('plan-savejob','',s)
   act('item','pilot');act('item','care')
-  input('target',target)
-  check('stop','mine');input('limit','Pause if duplicate charges appear.')
-  check('owner','daniel');check('date','daily')
-  act('submit')
-  assert.equal(s.phase,'defense')
-  assert.equal(Plan.sceneAPI.impact(s).paid,paid,details)
-  for(const [stage,message] of [
-    ['handoff','Withdraw the two-week date and confirm a Friday pilot.'],
-    ['reply','We lost $1,200 in platform fees.'],
-    ['friday',paid===1200?'Offer assisted checkout and fix the payment form.':'Pause the rollout and have Camila review all six charges.']
+  input('target','Reduce paid orders by 80% this week.')
+  check('stop','pay');check('metric','pay');check('owner','daniel');check('date','daily')
+  act('submit');assert.equal(s.phase,'defense')
+  assert.equal(Plan.sceneAPI.impact(s).paid,1480,'explicit simulated work determines effect; prose is an ungraded note')
+  for(const [stage,message,choice] of [
+    ['handoff','Withdraw the two-week date and confirm a Friday pilot.','clarify'],
+    ['reply','We lost $1,200 in platform fees.','loss'],
+    ['friday','Pause the rollout and have Camila review all six charges.','stop']
   ]){
     if(stage==='friday')Plan.act('plan-finish','',s)
-    input(stage,message,'reply')
-    Plan.act('plan-speak',stage,s)
+    input(stage,message,'reply');Plan.act('plan-speak',stage,s)
+    assert(!p[stage],'typing and sending only creates a pending draft')
+    Plan.act('plan-confirm-decision',stage+':'+choice,s)
   }
-  assert.equal(s.phase,'done')
-  assert.equal(Plan.report(s).scores[5].n,points)
+  assert.equal(s.phase,'done');assert.equal(Plan.report(s).scores[5].n,3)
 }
-console.log('Independent custom sprint checks passed · real board events through final review')
+console.log('Independent custom sprint checks passed · explicit choices, optional notes and confirmed final calls')

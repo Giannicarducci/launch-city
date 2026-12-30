@@ -16,6 +16,7 @@ function newGame(variant=0,connected=false){
  }}
  vm.runInNewContext(src,ctx)
  const C=ctx.window.Chat
+ ctx.Chat=C
  C.view(s)
  function turn(k,text){
   C.act('chat-open',k,s)
@@ -38,10 +39,18 @@ function newGame(variant=0,connected=false){
  responses.push({reply:'I will check the order, then charge their card again.',reaction:'respect',topic:'customer',action:'retry'})
  turn('camila','Hold off. Check the order first.')
  const row=s.chat.threads.camila.at(-2),reply=s.chat.threads.camila.at(-1)
- assert.equal(row.assignment.action,'verify')
+ assert(row.clarify&&reply.clarify)
  assert.equal(reply.mode,'Guided')
- assert.equal(keys.camila.score,0)
- assert.equal(prompts.at(-1).input.relevantFacts.myWork,ctx.Company.context())
+ assert.equal(keys.camila?.score||0,0)
+ assert.equal(prompts.length,0,'A proposed request direction must wait for explicit confirmation')
+ assert(!s.met.camila)
+ const D=vm.runInNewContext('Director',ctx),key='camila:550:630'
+ D.act(s,'pick',key+'|verify')
+ assert(!s.met.camila)
+ D.act(s,'confirm',key)
+ assert.equal(s.alerts[0].state,'answered')
+ assert(s.met.camila)
+ assert.equal(keys.camila.score,1)
  assert(!s.ev.customer)
 }
 for(const k of ['camila','marcus','val','sofia','daniel','vanessa']){

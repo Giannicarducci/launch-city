@@ -151,6 +151,7 @@ if(typeof document!=='undefined')document.addEventListener?.('click',e=>{
  const [a,b,step]=button.dataset.pmCheck.split('|')
  if(!known(a)||!known(b)||!Object.hasOwn(rehearsals,step))return
  const box=button.closest('.pm-practice')
+ if(typeof G!=='undefined'&&G.inspectCurrentInput?.(box.querySelector('textarea').value,{kind:'practice',recipient:'mentor'}))return
  box.querySelector('output').textContent=reflect(box.querySelector('textarea').value,a,b,step)
 })
 function bridge(s,a,b,st){
@@ -163,7 +164,7 @@ function bridge(s,a,b,st){
  '<details class="pm-practice"><summary>Practice saying it</summary><p><strong>'+E(heading)+'</strong></p><p>'+E(practice)+'</p>'+
  '<label>Try your answer<textarea rows="3" maxlength="540" autocomplete="off" placeholder="What would you say?"></textarea></label>'+
  '<small>Wording prompts only. This draft disappears when you leave this view.</small>'+
- '<button type="button" class="pm-link" data-pm-check="'+E(a+'|'+b+'|'+step)+'">Check my reasoning</button><output aria-live="polite"></output></details></section>'
+ '<button type="button" class="pm-link" data-pm-check="'+E(a+'|'+b+'|'+step)+'">Show writing prompts</button><output aria-live="polite"></output></details></section>'
 }
 function view(s,id){
  const [a,b]=String(id).split('|'),st=stage(s)

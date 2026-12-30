@@ -450,6 +450,7 @@ function answerJules(s,q){
 function askPeer(s,k){
  const x=s.company,box=document.getElementById('oc-question'),q=(box?.value??x.drafts?.[k]??'').trim().slice(0,360)
  if(!q||s.min>715){G.modal(k);G.toast('Enter a message and leave five minutes to talk.');return false}
+ if(G.inspectInput?.(s,q,{kind:'message',recipient:k}))return false
  const rows=k==='jules'?x.jules:x.pitches,prior=rows.slice(-3)
  const ev=x.events.find(v=>v.k==='alex')
  const reply=Agents.recall(s,k,q)||(k==='jules'?answerJules(s,q):/credit|slide|share|alliance|rescue|together/i.test(q)?(ev?.answer?ev.result:ev?.words||'I want a name on the slide. Show me your evidence and we can discuss a joint pitch.'):

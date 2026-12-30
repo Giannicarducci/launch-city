@@ -10,7 +10,7 @@ Select **Start career** for the entry interview and your guided first week. Coac
 
 ### Your interview and first week
 
-The interview adapts the questions in [the question library](docs/INTERVIEW-QUESTION-BANK.md); personal rehearsal answers are not part of the game. You can use an everyday or fictional example, ask for help, revise your response and return later without losing your place.
+The interview adapts the themes in [the question library](docs/INTERVIEW-QUESTION-BANK.md); personal rehearsal answers are not part of the game. Choose one or two actions as instructed for each of four questions. No typing or personal history is required. The game checks the selected actions, explains an unsuitable choice and offers a coached retry with a fresh situation before continuing toward an offer. Optional follow-ups use choices too.
 
 | Day | Learn by doing |
 | --- | --- |
@@ -20,13 +20,17 @@ The interview adapts the questions in [the question library](docs/INTERVIEW-QUES
 | Thursday | Work through disagreement, check capacity and confirm an executable handoff. |
 | Friday | Run the supervised pilot, inspect results and apply the method to changed facts. |
 
-Each day explains a method, shows a separate worked example, lets you practise and discusses why. Help and definitions remain available, and drafts and artifacts save as you work. Dictation adds editable text; it never submits your answer automatically. Authored teaching works without an AI connection and does not claim semantic reasoning assessment.
+Each training day explains a method, shows a separate worked example, lets you practise and discusses why. Help and definitions remain available, and drafts and artifacts save as you work. Training activities still include your own short notes; dictation adds editable text and never submits automatically. Authored teaching and interview choice checks work without an AI connection and do not claim semantic reasoning assessment.
 
-The supervised week uses its own capped $300 training allocation. It awards no promotion credits, salary or rival changes and does not consume your career learning allowance. Accepted introductory work and relationships carry into the first assessed assignment; rehearsals do not become actual customer events. Normal costs and review rules begin after the explicit transition. **First-week practice** revisits training separately from an existing career, and **Training notebook** keeps the completed work available.
+The supervised week uses its own capped $300 training allocation. It awards no promotion credits, salary or rival changes and does not consume your career learning allowance. Learning mistakes cause no performance dismissal. Accepted introductory work and relationships carry into the first assessed assignment; rehearsals do not become actual customer events. Normal costs and review rules begin after the explicit transition. **First-week practice** revisits training separately from an existing career, and **Training notebook** keeps the completed work available.
+
+Workplace conduct is a separate rule, including during training. Joshune gives a warning after each targeted direct insult; on the third, Marcus ends the fictional employment. HR reports, quoted incidents and ordinary frustration are exempt. Conduct warnings persist when the career is reloaded; isolated practice keeps its own history. Incorrect PM decisions and requests for help are learning mistakes, not conduct strikes.
 
 Use the [owner playtest guide](docs/ONBOARDING-PLAYTEST.md) to try the chapter. The lesson-card workspace uses Afterglow's coral, gold, mint and navy palette while the main career keeps its existing interface.
 
-![The first-job interview workspace](docs/screenshots/onboarding-interview.png)
+To begin again after testing, choose **New career → Start fresh** from the main menu or Settings. Confirmation replaces the current career and restarts the interview with no progress, relationships or conduct warnings. Your player name and cast preferences remain. No manual backup step or archived career is added. Leave practice or replay before starting over.
+
+Older typed interview replies remain in the notebook as legacy, unchecked history. An unfinished older interview asks for the new choices before advancing. A completed interview/training chapter stays complete, and existing careers are not forced through onboarding again.
 
 | Level | Role | The decision you own |
 | --- | --- | --- |
@@ -41,9 +45,9 @@ Use the [owner playtest guide](docs/ONBOARDING-PLAYTEST.md) to try the chapter. 
 
 In Level 1, fill two review credits, reach 62 reputation and finish ahead of your rival. You can win a tie by defending your lead when your rival makes a claim. Pass the two-round interview, then choose **Take the role** and **Accept the job**.
 
-For Levels 2–8, open **Evidence**, compare two sources and go to **People** before signing your decisions. You can intervene once per day through Thursday. Ask Rae for help. Complete the role’s Workbench and file the Friday handoff with a named owner, a metric and a dated action. Your review explains the outcome. Use the portfolio to save the work.
+For Levels 2–8, open **Evidence**, compare two sources and go to **People** before signing your decisions. You can intervene once per day through Thursday. Ask Rae for help. Complete the role’s Workbench and file the Friday handoff with a named owner, a selected result measure and a selected dated follow-up. Both handoff choices must fit the work for a qualifying review. Your review explains the outcome. Use the portfolio to save the work.
 
-Judgment contributes eight points, the Workbench four, and evidence, leadership and the handoff two each. You need 13/18 overall, at least five judgment points, two sources, one leadership action and at least two Workbench points. At the final council you need all four charter checks, a willing lead and no decision that violates a core term.
+Judgment contributes eight points, the Workbench four, and evidence, leadership and the handoff two each. You need 13/18 overall, at least five judgment points, two sources, one leadership action, both handoff checks and at least two Workbench points. At the final council you need all four charter checks, a willing lead and no decision that violates a core term.
 
 Advance with two credits in a role. A qualifying week earns one at 13–15 or two at 16–18, subject to the social limits below. A critical review starts a recovery plan. Passing recovery clears the warning and earns no promotion credit. Missing recovery or closing at $2,000 or less in operating reserves ends your job.
 
@@ -57,7 +61,7 @@ A breakout requires at least 5,000 initial views and four times your existing fo
 
 A missed activation target with a net campaign loss over $200 caps that week at one credit. Two consecutive campaigns below half their respective targets also cap the second week at one. Serious overload, doubling down on certain expensive misses or an unauthorized audience transfer at the final council can block a qualifying review. Your Friday review shows credits before and after.
 
-The game advances when you act. Coworkers can act, refuse, change teams and return. Their options depend on role, availability and earlier events. Optional on-device language models choose among valid moves. The company does not run on a server while the game is closed. The handoff checks look for a measure and a timeframe. They cannot judge a full business argument.
+The game advances when you act. Coworkers can act, refuse, change teams and return. Their options depend on role, availability and earlier events. Optional on-device language models choose among valid moves. The company does not run on a server while the game is closed. Handoff checks use authored selections. Optional notes are saved but earn no grade or credit; arbitrary text and matching a few keywords cannot substitute for a required decision. The game does not claim to judge a full written business argument.
 
 ## Level 1 · First assignment
 
@@ -84,6 +88,8 @@ This is a fictional game. Keep real personal information out. HR uses local topi
 ### Checkout weeks
 
 The phone, map, HQ, meeting, sprint and dispatch instructions below describe the checkout simulation. The field assignments use Evidence, Team and Your brief.
+
+Time-sensitive coworker requests show explicit action choices in the call or message thread. Choose a direction, inspect its readback and confirm it to complete the request. Typed messages can discuss the work; matching a keyword does not close the request or earn completion credit. An unsafe confirmed choice receives a concern and needs an explicit correction before the deadline.
 
 - **Checkout.** Finish with a sandbox refund to log the full test. You can return to Checkout from HQ or from the noon checklist without paying for another session. The Data room shows reply deadlines beside the report.
 - **Office → Practice case.** A second Mirage buyer needs a decision. Compare the two records before choosing who should act. A matching source in your field notes covers the lookup. Otherwise it takes five minutes. You can switch your choice until you assign it. Your decision affects the queue, door wait or rollback preparation. It is optional in the first week. From week two, a supported handoff is part of promotion credit. A career already in progress keeps the current shift’s original brief.

@@ -35,7 +35,7 @@ const run=(response,local=false)=>{
   assert.ok(screen().includes('data-cp="'+cp+'"'))
   g.input({cp},value)
  }
- act('file:1-2-318500001')
+ act('handoff-metric:outcome handoff-next:verify file:1-2-318500001')
  const review=words()
  act('leave')
  assert.equal(storage[guestKey],guest)

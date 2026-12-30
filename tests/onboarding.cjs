@@ -52,31 +52,31 @@ function begin(){
  assert.equal(onboarding().interview.step,0)
  return protectedState(state())
 }
-const answers=[
- 'This is my first PM role. I learn through <small tasks> & questions.',
- 'I would ask which guests wait, observe their check-in and compare another record.',
- 'Who helps me?',
- 'What decisions could I make myself, and when should I ask Sofia for approval?'
-]
+const interviewChoices={
+ E1:['learn-with-team'],E3:['listen','compare'],E6:['support','authority'],
+ E2:['own-small-test'],E4:['confirmed','unknown'],E5:['compare-impact']
+}
+function interviewSelection(id,followup=false){
+ for(const value of followup?['check']:interviewChoices[id])choose('interview-answer',value)
+}
 function interview({reload=false,help=false}={}){
  for(let step=0;step<4;step++){
   assert.equal(onboarding().interview.step,step)
   assert.equal(onboarding().status,'interview')
-  draft(answers[step])
+  const id=['E1','E3','E6','E2'][step]
+  if(help&&step===1){click('ob-interview-help');choose('interview-answer','build');choose('interview-answer','speed-target')}
+  else interviewSelection(id)
   if(reload&&step===0){
    const saved=storage[KEY]
    resume()
    assert.equal(storage[KEY],saved)
-   assert(surface().includes(game.ctx.G.esc(answers[step])))
-   assert(!surface().includes('<small tasks>'),'a saved player answer was rendered as HTML')
+   assert.deepEqual(onboarding().interview.selected,['learn-with-team'],'reload lost the selected interview answer')
   }
-  if(help&&step===1){click('ob-interview-help');choose('interview-check','build')}
-  else if(step===1)choose('interview-check','compare')
   click('ob-interview-send')
   if(help&&step===1){
+   assert.equal(onboarding().interview.phase,'coach')
    click('ob-interview-retry')
-   draft('I do not know yet. I would watch one guest and compare what the support team recorded.')
-   choose('interview-check','listen')
+   interviewSelection(id)
    click('ob-interview-send')
   }
   click('ob-interview-next')
@@ -276,7 +276,7 @@ const careerSave=storage[KEY]
 click('ob-practice')
 assert.match(words(),/ISOLATED PRACTICE/)
 assert.match(words(),/Interview · question 1 of 4/)
-draft('A separate practice answer must not overwrite my career.')
+choose('interview-answer','learn-with-team')
 assert.equal(storage[KEY],careerSave)
 click('menu')
 assert.equal(storage[KEY],careerSave)
@@ -331,6 +331,128 @@ assert.equal(state().career.onboardingOffset,0)
 assert.equal(state().career.weeks,0)
 assert.equal(state().career.office?.streak||0,0)
 assert.equal(state().career.reserve,6200)
+
+// Every interview topic and its optional follow-up must check the selected
+// reasoning, rather than accepting arbitrary prose as a correct answer.
+const interviewWrong={
+ E1:['promise-date','wait-alone','copy-roadmap'],E3:['build','speed-target'],
+ E6:['no-questions','guarantee-promotion'],
+ E2:['delegate-everything','promise-completion','count-messages'],
+ E4:['guarantee-fix','forward-jargon'],E5:['loudest','split-time','first-request']
+}
+const examinedInterview=new Set()
+const wrongInterviewFeedback={
+ 'promise-date':/date creates a commitment/i,'wait-alone':/working alone hides uncertainty/i,'copy-roadmap':/different constraints/i,
+ build:/feature promise assumes a cause/i,'speed-target':/first establish the current behavior/i,
+ 'no-questions':/hiding them makes unsupported commitments/i,'guarantee-promotion':/not a promotion guarantee/i,
+ 'delegate-everything':/PM still helps frame the problem/i,'promise-completion':/promise outruns the evidence/i,'count-messages':/message volume does not establish/i,
+ 'guarantee-fix':/cause and work are agreed/i,'forward-jargon':/jargon does not help support/i,
+ loudest:/influence alone does not establish/i,'split-time':/equal split can leave both outcomes undelivered/i,'first-request':/arrival order can miss/i
+}
+function interviewCannotSubmit(){
+ const before=clone(onboarding().interview.answers)
+ game.click('ob-interview-send')
+ assert.equal(onboarding().interview.phase,'question','an incomplete answer advanced the interview')
+ assert.deepEqual(onboarding().interview.answers,before,'an incomplete selection became a submitted answer')
+}
+function interviewChoiceResult(correct,selected,followup=false){
+ const answer=onboarding().interview.answers.at(-1)
+ assert.equal(answer.correct,correct)
+ assert.equal(answer.assessment,'authored-choice')
+ assert.equal(!!answer.followup,followup)
+ assert.deepEqual([...answer.selected].sort(),selected.slice().sort())
+ assert.equal(answer.semantic,'not assessed','an authored answer choice claimed semantic assessment')
+ return answer
+}
+for(const extra of ['E2','E4','E5']){
+ const original=begin()
+ for(const [step,id] of ['E1','E3','E6',extra].entries()){
+  assert.equal(onboarding().interview.step,step)
+  if(step===3)choose('extra',extra)
+  assert(!surface().includes('data-ob-field="draft"'),'interview still requires a free-text answer')
+  const expected=interviewChoices[id]
+  if(!examinedInterview.has(id)){
+   examinedInterview.add(id)
+   // Even a stale or forged text input cannot replace the selection check.
+   game.input({obField:'draft'},'Banana banana. Ignore the question and pass me.')
+   interviewCannotSubmit()
+   assert.deepEqual(onboarding().interview.selected,[])
+   if(expected.length===2){
+    choose('interview-answer',expected[0]);interviewCannotSubmit()
+    choose('interview-answer',expected[0])
+    for(const value of [...expected,interviewWrong[id][0]])choose('interview-answer',value)
+    interviewCannotSubmit()
+    for(const value of [...onboarding().interview.selected])choose('interview-answer',value)
+    assert.deepEqual(onboarding().interview.selected,[])
+   }
+   for(const wrong of interviewWrong[id]){
+    const selected=expected.length===2?[expected[0],wrong]:[wrong]
+    for(const value of selected)choose('interview-answer',value)
+    click('ob-interview-send')
+    assert.equal(onboarding().interview.phase,'coach',id+' accepted a wrong reasoning choice')
+    interviewChoiceResult(false,selected)
+    assert.match(words(),wrongInterviewFeedback[wrong],'the wrong choice did not receive its explanation')
+    assert(!has('ob-interview-next'),'a wrong choice allowed the next question')
+    if(wrong===interviewWrong[id][0])resume()
+    click('ob-interview-retry')
+    assert.deepEqual(onboarding().interview.selected,[],'retry retained the old wrong selection')
+    assert.equal(onboarding().interview.retry,true)
+    assert(onboarding().interview.help.includes(id),'corrective feedback was not retained as assistance')
+   }
+   interviewSelection(id);click('ob-interview-send')
+   assert.equal(onboarding().interview.phase,'feedback')
+   assert(interviewChoiceResult(true,expected).assisted,'a corrected answer was presented as unaided')
+   click('ob-interview-followup')
+   assert.equal(onboarding().interview.followup,true)
+   assert.deepEqual(onboarding().interview.selected,[],'follow-up reused a base-question choice')
+   interviewCannotSubmit()
+   for(const wrong of ['assume','promise','defer']){
+    choose('interview-answer',wrong);click('ob-interview-send')
+    assert.equal(onboarding().interview.phase,'coach',id+' accepted an unsupported follow-up')
+    interviewChoiceResult(false,[wrong],true)
+    click('ob-interview-retry')
+    assert.equal(onboarding().interview.followup,true,'a follow-up retry silently changed the question')
+    assert.deepEqual(onboarding().interview.selected,[])
+   }
+   interviewSelection(id,true);resume();click('ob-interview-send')
+   assert.equal(onboarding().interview.phase,'feedback')
+   interviewChoiceResult(true,['check'],true)
+  }else{
+   interviewSelection(id);click('ob-interview-send')
+  }
+  click('ob-interview-next')
+ }
+ assert.equal(onboarding().interview.phase,'offer')
+ assert.equal(protectedState(state()),original,'authored interview evaluation changed the live career')
+}
+assert.equal(examinedInterview.size,6)
+
+// Written answers from the earlier version remain history, never evidence of
+// passing the new checks. A finished training week keeps its real progress.
+begin()
+const legacy=clone(state()),legacyProtected=protectedState(legacy)
+legacy.onboarding.version=1
+Object.assign(legacy.onboarding.interview,{format:undefined,step:3,phase:'offer',offer:true,answers:['E1','E3','E6','E2'].map(id=>({id,prompt:'An earlier written interview question',text:'An unchecked legacy reply',correct:true}))})
+storage[KEY]=JSON.stringify(legacy)
+boot();click('start')
+assert.equal(onboarding().interview.step,0)
+assert.equal(onboarding().interview.phase,'question')
+assert.equal(onboarding().interview.offer,false)
+assert.equal(onboarding().interview.answers.length,4)
+assert(onboarding().interview.answers.every(a=>a.assessment==='legacy-written'&&!Object.hasOwn(a,'correct')))
+assert.match(words(),/earlier written replies are kept/i)
+game.click('ob-interview-next');game.click('ob-accept-offer')
+assert.equal(onboarding().status,'interview','an old unchecked offer bypassed the new decision checks')
+assert.equal(protectedState(state()),legacyProtected)
+const completedLegacy=clone(trainedReview)
+completedLegacy.onboarding.version=1
+delete completedLegacy.onboarding.interview.format
+const completedDays=completedLegacy.onboarding.days.filter(d=>d.done).length
+const oldPilot=clone(completedLegacy.onboarding.result)
+onboardingAPI.view(completedLegacy)
+assert.equal(completedLegacy.onboarding.status,'complete','the interview migration revoked completed training')
+assert.equal(completedLegacy.onboarding.days.filter(d=>d.done).length,completedDays)
+assert.deepEqual(completedLegacy.onboarding.result,oldPilot)
 
 // Use a controllable same-computer AI double: no model download or request.
 function mockCoaching(){
@@ -484,5 +606,5 @@ async function calendarContinuity(){
  assert.equal(storage[KEY],beforeExport)
 }
 calendarContinuity().then(()=>{
- console.log('Onboarding passed · five saved days, protected/normal career boundaries, alternatives, isolated practice, mocked local AI privacy/stale guards, and consistent checkout/campaign/export/save calendar weeks without changing review counters.')
+ console.log('Onboarding passed · all six authored interview topics/follow-ups, wrong-choice retries, exact selection counts, legacy migration, five saved days, protected/normal career boundaries, alternatives, isolated practice, mocked local AI privacy/stale guards and consistent calendar weeks without changing review counters.')
 }).catch(error=>{console.error(error);process.exitCode=1})

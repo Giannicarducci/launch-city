@@ -151,7 +151,6 @@ function act(s,cmd,id){
    if(o&&s.min+o.cost<=720&&Initiative.act(s,id)){spend(s,o.cost);return}
  }
  if(cmd==='submit'&&fields.every(k=>x.pick[k]!=null)){
-   if(s.independent&&x.note.trim().length<20){G.toast('Write at least 20 characters explaining your decision.');return false}
    spend(s,720-s.min);People.close(s);x.phase='pitch';return
  }
  return false
@@ -223,7 +222,7 @@ function brief(s){
  const x=s.story
  return '<h2>Your noon brief</h2><p>Only you can commit Afterglow to a plan. Pick one answer in each section. Your operating goal requires two sources, the right cause, a matching fix and measure, a safe rollout and a sound Friday call.</p>'+records(s,true)+
  fields.map((k,i)=>selectBox(s,k,['What explains the signal?','Who should do what?','What would show it worked?'][i])).join('')+
- '<label for="story-note"><strong>What convinced you?</strong></label><p class="st-dim">'+(s.independent?'Write at least 20 characters.':'Optional.')+' Your rationale goes into your work sample. It isn’t scored.</p><textarea id="story-note" maxlength="450" rows="3" placeholder="The strongest clue was… I ruled out…">'+e(x.note)+'</textarea>'+
+ '<label for="story-note"><strong>What convinced you? (optional)</strong></label><p class="st-dim">Your rationale goes into your work sample. It isn’t scored; the explicit decisions determine the result.</p><textarea id="story-note" maxlength="450" rows="3" placeholder="The strongest clue was… I ruled out…">'+e(x.note)+'</textarea>'+
  goalText(s)+'<p>Presenting locks this brief. The company will finish the morning without you.</p>'+b('submit','','Present at noon →','btn',fields.some(k=>x.pick[k]==null))
 }
 function stream(s){

@@ -1,12 +1,14 @@
 # Launch City — Adapted Interview and Practice Questions
 
-Draft curriculum content; implementation is in progress for the interview chapter and full guided first week. Adapted from the questions in the two user-provided rehearsal documents. Rehearsal answers, personal history, employers and claimed accomplishments are excluded. This is a question library, not an answer key or a validated assessment corpus.
+Curriculum themes for the interview chapter and full guided first week, adapted from the questions in the two user-provided rehearsal documents. Rehearsal answers, personal history, employers and claimed accomplishments are excluded. This is a question library, not an answer key or a validated assessment corpus.
 
 ## Use in the game
 
-Recommended opening: E1, E3 and E6, plus one relevant question from E2/E4/E5. Ask one question at a time and use at most one useful follow-up before offering coaching. The remaining questions belong in the guided week, later practice or role-specific promotion conversations.
+The opening uses E1, E3 and E6, plus one selected topic from E2/E4/E5. The six themes below are adapted into authored scenarios with selectable actions. Each main question and optional follow-up states whether to choose one or two actions; the interview requires no written response. Ask one question at a time. The training and later-career questions remain prompts for evidence-based practice and short player-authored notes.
 
-The agreed hiring policy is coached retries leading to an offer. Players may use work, school, hobbies, an invented example or “I haven’t done this before.” After help, retry with a fresh situation and retain assistance provenance. No personal disclosure is required.
+The agreed hiring policy is coached retries leading to an offer. An unsuitable selection receives specific authored feedback and a fresh coached retry; it cannot advance simply because an answer was submitted. Explain the action and its consequence without requiring specialist vocabulary. Retain selections, feedback, help and retry provenance. No résumé, personal disclosure or free text is required, and mistakes do not create a hiring rejection.
+
+The stems below describe the learning themes. The playable interview presents concrete choices rather than asking the player to type an answer to these open questions.
 
 “Adapted” retains a theme from the supplied questions. “Added” fills a gap in the game’s evidence, authority or decision-learning requirements. Tags describe learning focus, not a preferred answer.
 
@@ -184,13 +186,14 @@ Follow-up: What would cause you to narrow or change that promise?
 
 ## Selection, coaching and assessment boundaries
 
-- Use current fictional case facts and the player’s actual answer to choose a relevant follow-up. Do not infer their biography.
+- Use current fictional case facts and the player's selected actions to give interview feedback. Optional follow-ups also use explicit choices. Do not infer their biography.
 - Keep hiring supportive and training formative. The normal promotion policy begins after protected onboarding.
 - Offer several defensible approaches. Do not reward naming a framework, claiming consensus, promising every deadline or using polished business language.
 - Teach product value and user outcomes alongside planning and coordination. A task delivered on time is not automatically a successful product decision.
 - Give feedback on evidence, explanation, alternatives, uncertainty, feasibility and verification; keep later luck separate.
-- In authored Guided play, preserve free text and offer explicit structured application checks. Do not claim semantic grading from keyword matches.
-- Retain drafts, help received and retries. Use fresh facts for transfer checks and keep qualification holdouts out of lessons.
+- In the interview, check the selected actions with authored rules. In training, preserve the player's notes alongside explicit application checks. Neither check is semantic grading of a written argument.
+- Retain selections, training drafts, help received and retries. Use fresh facts for transfer checks and keep qualification holdouts out of lessons.
+- Preserve older typed interview replies as legacy, unchecked history. Require choices when resuming an unfinished legacy interview; keep completed chapters and existing careers complete.
 - No rehearsal answer belongs in a prompt, coworker memory, model reference answer or grading fixture.
 
 See [the PRD](PRODUCT-REQUIREMENTS.md) and [the onboarding design](https://chatgpt.com/space/page_313855586a608191add350f1248f0d8b) for the complete experience and agreed hiring policy.

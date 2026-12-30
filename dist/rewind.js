@@ -71,12 +71,6 @@ const Rewind=(()=>{
     return b
   }
   function instruction(move){
-    const text=String(move.text||'').trim().slice(0,900)
-    if(move.typed){
-      if(new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu)).size<3)return null
-      const read=tools().interpret('friday',text)
-      return read.code?{...read,words:text}:null
-    }
     if(!Object.hasOwn(sources,move.release)||!Object.hasOwn(crews,move.crew))return null
     const words=OnCall.order(move)
     return {...tools().interpret('friday',words),words}
@@ -90,6 +84,7 @@ const Rewind=(()=>{
     api.commitReadback(p,order)
     p.friday=code
     p.words.friday=words
+    if(move.typed){p.decisionNotes??={};p.decisionNotes.friday=String(move.text||'').trim().slice(0,900)}
     p.responses.friday={text:api.actor(b,'friday',code),ai:false}
     const f=api.followup(b)
     Director.relate(b,'val',f.ok?1:-1,api.fridayLabels[code])
@@ -111,21 +106,21 @@ const Rewind=(()=>{
   const bottom=(first,last)=>'<footer>'+first+last+'</footer>'
   function preview(move){
     const item=instruction(move)
-    return item?(move.typed?item.preview:item.words):move.typed?(tools().interpret('friday',move.text).ask||'Describe your decision in at least three words.'):'Pick a team to see your dispatch.'
+    return item?item.words:'Pick a rollout and a crew. Written notes do not choose or grade the action.'
   }
   function form(state,move){
     const {f,order}=state
     const stat=(n,k)=>'<div><b>'+unit(n)+'</b><small>'+k+'</small></div>'
     const options=(type,list,template)=>'<div class="rw-options" role="group" aria-label="'+(type==='release'?'Rollout':'Crew')+'">'+
       Object.entries(list).map(([id,value])=>button(type,template(value,id),'rw-choice','data-id="'+id+'" aria-pressed="'+(id===move[type])+'"')).join('')+'</div>'
-    const text='<label for="rw-order">Your instruction</label><textarea id="rw-order" maxlength="900" rows="3" placeholder="Tell Val what to do at the door and who should help.">'+esc(move.text)+'</textarea>'
+    const text='<label for="rw-order">Your notes (optional, not graded)</label><textarea id="rw-order" maxlength="900" rows="3" placeholder="Explain the decision selected in the controls below.">'+esc(move.text)+'</textarea>'
     const board='<div class="rw-label">Rollout</div>'+options('release',sources,v=>v)+'<div class="rw-label">Assign a crew</div>'+
       options('crew',crews,([who,name,role],id)=>G.face(who,31)+'<span>'+name+'<small>'+(id==='support'&&move.release==='pause'?'Check charges':role)+'</small></span>')
     return header('What would you tell Val?','Mirage  /  Friday 7:40 PM  /  Practice')+
       '<div class="rw-body"><div class="rw-stats">'+stat(f.paid,'Paid orders')+stat(f.logged,'App events')+stat(f.dupes,'Double charges')+'</div>'+
       '<details><summary>Your original call</summary><p>'+esc(order)+'</p></details>'+
-      '<div class="rw-input">'+(move.typed?text:board)+'</div>'+
-      '<div class="rw-preview">'+G.face('val',37)+'<div><small>'+(move.typed?'Guided interpretation':'Your instruction to Val')+'</small>'+
+      '<div class="rw-input">'+(move.typed?text:'')+board+'</div>'+
+      '<div class="rw-preview">'+G.face('val',37)+'<div><small>Selected instruction to Val</small>'+
       '<span id="rw-preview" aria-live="polite">'+esc(preview(move))+'</span></div></div>'+
       bottom(button('type',move.typed?'Use controls':'In your words','btn ghost'),button('send',icon('send',16)+' Try this call','btn',instruction(move)?'':'disabled'))+
       '<p class="rw-note">'+icon('lock',14)+' Same facts. Your saved week stays unchanged.</p></div>'
