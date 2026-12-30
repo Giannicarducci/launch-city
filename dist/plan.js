@@ -1043,7 +1043,7 @@
     const decision=k=>[said(s,k),p.words[k]?'Interpreted as '+typeOptions[k][p[k]]:'',p.responses[k]?.text||''].filter(Boolean).join('\n');
     const history=s.assistant?.history;
     const uses=mode=>(mode==='AI'?s.assistant.usedAI:s.assistant.usedGuided)??history.filter(h=>h?.mode===mode).length;
-    const file=['LAUNCH CITY  /  SIMULATED WORK SAMPLE',...(typeof Debrief==='undefined'?[]:Debrief.exportLines(s)),'Afterglow • Week '+(s.company?.week||1)+' PM brief • '+s.player,'This is a fictional practice exercise. '+(s.independent?'Independent run.':'Coached run.'),
+    const file=['LAUNCH CITY  /  SIMULATED WORK SAMPLE',...(typeof Debrief==='undefined'?[]:Debrief.exportLines(s)),'Afterglow • Week '+((s.company?.week||1)+(s.career?.onboardingOffset||0))+' PM brief • '+s.player,'This is a fictional practice exercise. '+(s.independent?'Independent run.':'Coached run.'),
       ...(Array.isArray(history)?[`Work assistant • AI uses ${uses('AI')} • Guided tools ${uses('Guided')}`]:[]),'',lead(p),'', 'SOURCES',
       ...p.sources.map(k=>s.ev[k].source+' • '+s.ev[k].title+'\n'+s.ev[k].body),...(!p.sources.length?['None attached']:[]),'',
       ...(s.sheetSummary?['WORKBOOK',s.sheetSummary,'']:[]),
@@ -1058,7 +1058,7 @@
       'Rapport is a fictional relationship signal. It does not rate personality or determine the six skills.','','COACHING NOTES',
       ...scores.map(r=>r.label+'  ('+r.n+'/3)\n'+r.because+'\n'+r.todo+'\n'),'Ratings use simulated actions and decisions. They do not certify job readiness.'].join('\n');
     const link=document.createElement('a'),url=URL.createObjectURL(new Blob([file],{type:'text/plain;charset=utf-8'}));
-    link.href=url;link.download='Launch-City-Week-'+(Number(s.company?.week)||1)+'.txt';document.body.appendChild(link);link.click();link.remove();
+    link.href=url;link.download='Launch-City-Week-'+((Number(s.company?.week)||1)+(s.career?.onboardingOffset||0))+'.txt';document.body.appendChild(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),20000);
   }
   // Keep one action/assessment engine for the board, calls and legacy saves.

@@ -120,13 +120,13 @@ function settle(s){
 }
 function sample(s){
  const f=family(s),x=s.story,r=x.result
- return ['AFTERGLOW  /  LEVEL 1     Week '+x.week+'     '+f.title,f.signal,f.brief,'Evidence',...x.read.map(i=>f.sources[i].label+' — '+truth(s).records[i]),'My decision',...fields.map(k=>selected(s,k)),x.note||'No written rationale.',selected(s,'scope'),selected(s,'friday'),'Outcome',r.goal?truth(s).success:r.reason,r.summary,r.budgetReason,...(s.careerResult?.social?[s.careerResult.social.receipt]:[]),...r.grades.map(([ok,label,t])=>(ok?'Met':'Revisit')+' · '+label+' — '+t)].join('\n\n')
+ return ['AFTERGLOW  /  LEVEL 1     Week '+(x.week+(s.career?.onboardingOffset||0))+'     '+f.title,f.signal,f.brief,'Evidence',...x.read.map(i=>f.sources[i].label+' — '+truth(s).records[i]),'My decision',...fields.map(k=>selected(s,k)),x.note||'No written rationale.',selected(s,'scope'),selected(s,'friday'),'Outcome',r.goal?truth(s).success:r.reason,r.summary,r.budgetReason,...(s.careerResult?.social?[s.careerResult.social.receipt]:[]),...r.grades.map(([ok,label,t])=>(ok?'Met':'Revisit')+' · '+label+' — '+t)].join('\n\n')
 }
 function act(s,cmd,id){
  const x=s.story,open=x.phase==='investigate'
  if(cmd==='sample'&&x.result){
    const a=document.createElement('a'),url=URL.createObjectURL(new Blob([sample(s)],{type:'text/plain;charset=utf-8'}))
-   a.href=url;a.download='Afterglow-W'+x.week+'-'+x.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);return false
+   a.href=url;a.download='Afterglow-W'+(x.week+(s.career?.onboardingOffset||0))+'-'+x.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);return false
  }
  if(x.phase==='review')return false
  if(cmd==='pick'){
@@ -264,11 +264,11 @@ function view(s,ai,settings){
  const time=morning?G.time(s.min):done?'Review':x.phase==='pitch'?'Noon':'Friday'
  const tabbar=morning?'<nav class="st-tabs">'+tabs.map(([id,t])=>b('tab',id,t,'st-tab'+(x.tab===id?' on':''))).join('')+'</nav>':''
  const scene=morning&&x.tab==='records'
- return '<div class="st-shell"><header class="st-head"><div class="st-brand">AFTERGLOW<small>LEVEL 01 · WEEK '+x.week+'</small></div>'+
+ return '<div class="st-shell"><header class="st-head"><div class="st-brand">AFTERGLOW<small>LEVEL 01 · WEEK '+(x.week+(s.career?.onboardingOffset||0))+'</small></div>'+
   '<div class="st-clock">'+G.icon('clock',18)+'<strong>'+time+'</strong>'+(morning?'<small>'+ (720-s.min)+'m left</small>':'')+'</div><div class="st-tools">'+People.badge(s)+
   btn('story-help',face('mentor',29)+'<span>Advice</span>','st-coach')+btn('career-profile',G.icon('award',18)+' Career','st-profile')+ai+settings+'</div></header>'+
   '<main class="pane st-pane"><div class="st-content">'+(!done?Career.notice(s):'')+
-  (scene?'<section class="st-hero st-'+f.id+'">'+label(f.place+'   /   Monday')+'<h1>'+e(f.title)+'</h1><p>'+e(f.signal)+'</p></section>':'<section class="st-title">'+label('Week '+x.week+' · '+f.place)+'<h1>'+e(f.title)+'</h1></section>')+
+  (scene?'<section class="st-hero st-'+f.id+'">'+label(f.place+'   /   Monday')+'<h1>'+e(f.title)+'</h1><p>'+e(f.signal)+'</p></section>':'<section class="st-title">'+label('Week '+(x.week+(s.career?.onboardingOffset||0))+' · '+f.place)+'<h1>'+e(f.title)+'</h1></section>')+
   (morning?'<div class="st-split"><section class="st-box">'+tabbar+
    (x.tab==='records'?voice(f.reporter,f.opening,s.roster?.[f.reporter]==='quiet'?'Team memo':'',s.roster?.[f.reporter]==='quiet')+'<p><b>'+e(s.player)+' · Your assignment</b><br>'+e(f.brief)+'</p>'+records(s):x.tab==='team'?team(s):'<p>'+e(f.signal)+'</p>'+brief(s))+'</section>'+stream(s)+'</div>':done?review(s):board(s))+'</div></main></div>'
 }

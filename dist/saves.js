@@ -15,7 +15,7 @@ function clean(s){
  if(v.company) v.company.drafts={}
  if(h){
   h.mail=(h.mail||[]).filter(m=>['work','staff'].includes(m.kind))
-  if(!h.mail.length)h.mail=[{text:'Staffing and coaching records are available. Private check-ins stay on the original device.',at:'Week '+h.week,kind:'work'}]
+  if(!h.mail.length)h.mail=[{text:'Staffing and coaching records are available. Private check-ins stay on the original device.',at:'Week '+(h.week+(h.calendarOffset||0)),kind:'work'}]
   h.unread=0
   h.files=(h.files||[]).filter(f=>f.kind==='performance')
   delete h.check
@@ -36,7 +36,8 @@ function decode(raw){
  if(s.campaign&&(!Number.isInteger(s.campaign.level)||s.campaign.level<2||s.campaign.level>8||!s.world||!s.career||!s.campaign.lab))throw Error('invalid')
  return s
 }
-const summary=s=>'Level '+(s.campaign?.level||1)+' · '+(s.started?'Week '+(s.campaign?.week||(s.career?.weeks||0)+(s.phase==='done'?0:1)):'Ready to start')
+const summary=s=>typeof Onboarding!=='undefined'&&Onboarding.active(s)?'Level 1 · Interview & first-week training':
+ 'Level '+(s.campaign?.level||1)+' · '+(s.started?'Week '+((s.campaign?.week??((s.career?.weeks||0)+(s.phase==='done'?0:1)))+(s.career?.onboardingOffset||0)):'Ready to start')
 const slot=()=>ui.key+'.tab.'+account.uid
 function cached(){try{return JSON.parse(sessionStorage.getItem(slot()))}catch{return null}}
 function cache(){

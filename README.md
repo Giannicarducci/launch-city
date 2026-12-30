@@ -1,12 +1,32 @@
 # Launch City · Afterglow · Eight-level career
 
-Contributors are welcome. See [Contributing](CONTRIBUTING.md) and the [issue tracker](https://github.com/Giannicarducci/launch-city/issues) for ways to participate.
+Contributors are welcome. See [Contributing](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and the [issue tracker](https://github.com/Giannicarducci/launch-city/issues) for ways to participate.
 
 Start by opening the standalone HTML in a current desktop Chrome browser. The source version also runs from dist/index.html. No account or paid service is required. Keep the same file location and browser profile for the best chance of resuming local saves. Changing location, clearing browser data or private browsing can affect saved work. The original release has a separate save.
 
 ## Career · Release 12
 
-Select **Start career** and earn a promotion in the rotating assignment track. Take the role from your review to start building Backstage. Use **Career map** to practice later roles without changing your career. A separate checkout-only run is still available. **Account & saves** explains which edition is running and where your progress lives.
+Select **Start career** for the entry interview and your guided first week. Coaching and retries lead to an offer; you do not need previous PM experience. After the five training days, your first assessed assignment opens in story week 2. **Experienced · skip training** goes directly to the rotating assignment track. Existing careers continue normally. Take the role from your review to start building Backstage. Use **Career map** to practice later roles without changing your career. A separate checkout-only run is still available. **Account & saves** explains which edition is running and where your progress lives.
+
+### Your interview and first week
+
+The interview adapts the questions in [the question library](docs/INTERVIEW-QUESTION-BANK.md); personal rehearsal answers are not part of the game. You can use an everyday or fictional example, ask for help, revise your response and return later without losing your place.
+
+| Day | Learn by doing |
+| --- | --- |
+| Monday | Meet the team, understand the customer problem and clarify the PM's responsibilities. |
+| Tuesday | Ask useful questions, compare independent records and separate facts from assumptions. |
+| Wednesday | Compare options, choose a small scope and write an evidence-backed brief. |
+| Thursday | Work through disagreement, check capacity and confirm an executable handoff. |
+| Friday | Run the supervised pilot, inspect results and apply the method to changed facts. |
+
+Each day explains a method, shows a separate worked example, lets you practise and discusses why. Help and definitions remain available, and drafts and artifacts save as you work. Dictation adds editable text; it never submits your answer automatically. Authored teaching works without an AI connection and does not claim semantic reasoning assessment.
+
+The supervised week uses its own capped $300 training allocation. It awards no promotion credits, salary or rival changes and does not consume your career learning allowance. Accepted introductory work and relationships carry into the first assessed assignment; rehearsals do not become actual customer events. Normal costs and review rules begin after the explicit transition. **First-week practice** revisits training separately from an existing career, and **Training notebook** keeps the completed work available.
+
+Use the [owner playtest guide](docs/ONBOARDING-PLAYTEST.md) to try the chapter. The lesson-card workspace uses Afterglow's coral, gold, mint and navy palette while the main career keeps its existing interface.
+
+![The first-job interview workspace](docs/screenshots/onboarding-interview.png)
 
 | Level | Role | The decision you own |
 | --- | --- | --- |

@@ -81,9 +81,10 @@ def build_archives(out):
     checks = ROOT / 'release.sha256'
     checks.write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(ROOT).as_posix()+'\n' for p in sorted(public+config[:2])))
     config.extend([checks, ROOT / 'Publish Launch City.command', ROOT / 'LICENSE'])
-    docs = [ROOT / name for name in ('README.md', 'CONTRIBUTING.md', 'FUTURE-LEVELS.md', 'office-art-direction.md', 'build.py', 'logic-check.cjs',
+    docs = [ROOT / name for name in ('README.md', 'ROADMAP.md', 'CONTRIBUTING.md', 'FUTURE-LEVELS.md', 'office-art-direction.md', 'build.py', 'logic-check.cjs',
                                      'Level-1-Logic.md', 'Level-1-Retest.md', 'Launch-City-Career-Testing.md')]
     docs.extend((ROOT / 'docs').rglob('*.md'))
+    docs.extend((ROOT / 'docs' / 'screenshots').glob('*.png'))
     repository = [ROOT / '.gitignore', *(ROOT / '.github').rglob('*.md'),
                   *(ROOT / '.github' / 'workflows').glob('*.yml'), *(ROOT / '.github' / 'workflows').glob('*.yaml')]
     provider = [ROOT / 'hosting' / name for name in ('provider.mjs', 'package.json', 'package-lock.json')]

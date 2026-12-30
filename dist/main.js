@@ -66,9 +66,11 @@ function toast(msg){
 }
 function record(title,detail){s.log.unshift({time:s.min,title,detail})}
 function gain(key,title,body,source){
+ if(Onboarding.active(s))return
  if(s.ev[key])return;s.ev[key]={title,body,source,time:s.min};toast('Evidence saved · '+title)
 }
 function spend(mins,title,detail,staffing=false){
+ if(Onboarding.active(s))return false
  if(s.phase!=='play'||mins<0||!Number.isFinite(mins)||s.min+mins>720){toast('Too close to noon. You can still edit the sprint board.');return false}
  const before=s.min;s.min+=mins;record(title,detail);Company.tick(s);People.tick(s);Director.interrupt(s,before,title);if(!staffing)Career.clock(s)
  function news(k,t,text){Chat.notify(s,k,text,t);s.events.unshift({k,t,text});toast('New message from '+Chat.people[k].name.split(' ')[0])}
@@ -85,17 +87,21 @@ function go(name){
  s.page=name
 }
 function bt(a,id,body,cls='btn',attrs=''){return '<button class="'+cls+'" data-a="'+a+'" data-id="'+esc(id)+'" '+attrs+'>'+body+'</button>'}
+function calendarWeek(state,n){return Number(n)+(state?.career?.onboardingOffset===1?1:0)}
+function onboardingLocation(){const o=s.onboarding;return Onboarding.active(s)?[o.status,o.day,o.stage,o.reviewDay,o.interview.step,o.interview.phase,o.interview.retry,o.interview.followup].join(':'):''}
 const dot=(a,i,t)=>bt(a,'',icon(i,21),'round','aria-label="'+t+'" title="'+t+'"')
 const link=(to,body,cls)=>bt('go',to,body,cls)
 const aiBadge=()=>bt('ai','',icon('bolt',18)+'<span>'+(AI.ready()?AI.label():'Enable AI')+'</span>','engineBadge'+(AI.ready()?' connected':''),'aria-label="AI settings · '+AI.label()+'"')
 const util=()=>'<div class="row">'+aiBadge()+dot('sound',radio.on?'sound':'mute',radio.on?'Mute radio':'Turn radio on')+dot('settings','gear','Settings')+'</div>'
 const loc=()=>'<div class="loc">'+sunset+'<span>SOL BAY<small>FLORIDA</small></span></div>'
 const radioUI=()=>`<div class="row"><button class="radioBtn" data-a="sound" aria-label="${radio.on?'Pause':'Play'} Sol Bay FM"><span class="round">${icon(radio.on?'pause':'play',16)}</span><span><small>SOL BAY FM</small><b>${radio.title}</b></span><span class="wave ${radio.on?'live':''}">${[7,14,22,12,19,9,15,6].map((v,i)=>'<i style="--h:'+v+'px;--d:-'+i*.17+'s"></i>').join('')}</span></button>${radio.on?bt('skipTrack','',icon('chevron',17),'trackNext','aria-label="Next track"'):''}</div>`
-function menu(){return `<main class="cover"><div class="atop">${loc()}${util()}</div>
+function menu(){
+ if(Onboarding.active(s))return `<main class="cover"><div class="atop">${loc()}${util()}</div><div class="menuMain">${mark}<div class="tagline">Your interview &amp; first week</div><div class="menuActions">${bt('start','','<span>'+icon('play',24)+'Continue your first week</span>','heroBtn')}</div><div class="subMenu">${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${bt('cast','',icon('users',16)+' Cast','menuMinor')}${bt('help','',icon('help',16)+' Learning support','menuMinor')}</div></div><div class="bottom">${radioUI()}<div class="chapter"><b>LEVEL 01</b> Progress saved · learn at your own pace</div></div></main>`
+ return `<main class="cover"><div class="atop">${loc()}${util()}</div>
 <div class="menuMain">${mark}<div class="tagline">Product Manager Simulator</div>
-<div class="menuActions">${bt(s.started?'start':'mix-start','','<span>'+icon('play',24)+(s.started?s.phase==='done'?'View results':'Continue':'Start career')+'</span>','heroBtn')}</div>
-<div class="subMenu">${bt('cp-map','',icon('map',16)+' Career map','menuMinor cp-map-key')}${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${!s.started?bt('start','',icon('phone',15)+' Checkout only','menuMinor'):''}${bt('quick-info','',icon('bolt',16)+' Quick play <small>2 min</small>','menuMinor rq-start')}${bt('tour','outside',icon('map',16)+' Visit Afterglow','menuMinor')+bt('cast','',icon('users',16)+' Cast','menuMinor')+bt('help','',icon('info',16)+' How to play','menuMinor')}${s.started?'<span>Level 01 · '+(s.independent?'Independent':'Coached')+'</span>':bt('independent','',icon(s.independent?'star':'users',16)+(s.independent?' Independent':' Coached'),'menuMinor','title="Switch automatic hints on or off. Advice is always available." aria-pressed="'+!s.independent+'"')}</div>
-</div><div class="bottom">${radioUI()}<div class="chapter"><b>${s.campaign?"Career":"Level 01"}</b> ${s.campaign?'Level '+s.campaign.level+' · '+Campaign.roles[s.campaign.level]:s.story?'Week '+s.story.week:s.company?.week>1?'Week '+Number(s.company.week):'Your first Monday'}</div></div></main>`}
+<div class="menuActions">${bt(s.started?'start':'ob-new','','<span>'+icon('play',24)+(s.started?Onboarding.active(s)?'Continue your first week':s.phase==='done'?'View results':'Continue':'Start career')+'</span>','heroBtn')}</div>
+<div class="subMenu">${bt('cp-map','',icon('map',16)+' Career map','menuMinor cp-map-key')}${bt('saves','',icon('users',16)+' '+Saves.label(),'menuMinor')}${!s.started?bt('mix-start','',icon('play',15)+' Experienced · skip training','menuMinor')+bt('start','',icon('phone',15)+' Checkout only','menuMinor'):bt('ob-practice','',icon('book',15)+' First-week practice','menuMinor')+(s.onboarding?bt('ob-notebook','',icon('note',15)+' Training notebook','menuMinor'):'')}${bt('quick-info','',icon('bolt',16)+' Quick play <small>2 min</small>','menuMinor rq-start')}${bt('tour','outside',icon('map',16)+' Visit Afterglow','menuMinor')+bt('cast','',icon('users',16)+' Cast','menuMinor')+bt('help','',icon('info',16)+' How to play','menuMinor')}${s.started?'<span>Level 01 · '+(s.independent?'Independent':'Coached')+'</span>':bt('independent','',icon(s.independent?'star':'users',16)+(s.independent?' Independent':' Coached'),'menuMinor','title="Switch automatic hints on or off. Advice is always available." aria-pressed="'+!s.independent+'"')}</div>
+</div><div class="bottom">${radioUI()}<div class="chapter"><b>${s.campaign?"Career":"Level 01"}</b> ${s.campaign?'Level '+s.campaign.level+' · '+Campaign.roles[s.campaign.level]:s.story?'Week '+(s.story.week+(s.career?.onboardingOffset||0)):s.company?.week+(s.career?.onboardingOffset||0)>1?'Week '+(s.company.week+(s.career?.onboardingOffset||0)):'Your first Monday'}</div></div></main>`}
 const keys=['marcus','daniel','vanessa','camila','sofia','val']
 function unread(){return keys.filter(k=>!s.read[k])}
 const nav=[['hub','home','HQ'],['office','users','Office'],['chat','chat','Messages'],['desk','bag','Workspace'],['map','map','City'],['calendar','calendar','Calendar'],['log','note','Notes'],['plan','plan','Sprint']]
@@ -103,7 +109,7 @@ function dock(){return '<nav class="dock" aria-label="Game navigation">'+nav.map
 function hud(){
  if(s.phase==='done')return Debrief.header(s,util(),Flow.voiceButton(options),sunset)
  const left=720-s.min;return `<header class="hud">
-${bt('objective','',sunset+'<span class="hudTitle"><small>'+(originalWeek?'PRACTICE':parked?'QUICK PLAY':'LEVEL 01')+'</small><strong>'+(s.company?.week>1?'Monday · Week '+Number(s.company.week):'Your first Monday')+'</strong></span>','row mission','aria-label="Mission objectives"')}
+${bt('objective','',sunset+'<span class="hudTitle"><small>'+(originalWeek?'PRACTICE':parked?'QUICK PLAY':'LEVEL 01')+'</small><strong>'+(calendarWeek(s,s.company?.week||1)>1?'Monday · Week '+calendarWeek(s,s.company?.week||1):'Your first Monday')+'</strong></span>','row mission','aria-label="Mission objectives"')}
 <div class="clock">${icon('clock',19)}<b>${s.phase==='done'?'8:00 PM':s.phase==='friday'?(Floor.on(s)?'Live feed':'7:40 PM'):time(s.min)}</b><span class="until">${s.phase==='play'?left?left+' min to review':'Sprint due':s.phase==='done'?'Week in review':s.phase==='friday'?'Friday':'Noon review'}</span></div>
 <div class="row hudRight">${parked||originalWeek?bt('menu','',icon('close',17)+(originalWeek?' End replay':' Exit practice'),'btn ghost rq-exit'):Work.badge()}${People.badge(s)}${Flow.voiceButton(options)}${bt('coach','',face('mentor',30)+'<span>Advice</span>','coachBtn','aria-label="Ask for advice from coworkers or Rae" title="Ask for advice"')}${s.phase==='play'?bt('go','log',icon('note',18)+Object.keys(s.ev).length,'noteCount','aria-label="View evidence"'):''}${dot('settings','gear','Settings')}</div>
 </header>`
@@ -129,6 +135,7 @@ function log(){
  <div>${link('plan','Open sprint board')}</div></div>`
 }
 function game(){
+ if(Onboarding.active(s))return Onboarding.view(s)
  if(s.campaign)return Campaign.view(s)
  if(s.story)return Story.view(s,aiBadge(),dot('settings','gear','Settings'))
  let body=s.page==='agents'?Agents.view(s):s.page==='standup'?Standup.view(s):s.page==='office'?Company.view(s):s.page==='incident'?Incident.view(s):s.page==='trace'?Flow.trace(s):s.page==='call'?Flow.call(s):s.page==='hub'?Flow.hub(s):s.page==='map'?City.view(s):s.page==='chat'?(!s.contact?Company.contacts(s):'')+Chat.view(s):s.page==='desk'?Desk.view(s):s.page==='calendar'?calendar():s.page==='log'?log():s.page==='sense'?Sense.view(s):Floor.on(s)?Floor.view(s,options):Plan.view(s)
@@ -147,6 +154,13 @@ function modal(k,id=''){
  }else if(k==='device-recovery'){
   t='Your device career needs recovery'
   b='<p>The saved data could not be opened safely, and no valid backup was found. It has been kept intact. You can download the original data or start a new career. Your Google career is separate.</p><div class="row wrap">'+bt('device-original','','Download original data','btn alt')+bt('device-new','','Start a new device career')+bt('saves','','Open Account & saves','btn ghost')+bt('cp-map','','Practice without changing this save','btn ghost')+'</div>'
+ }else if(k==='onboarding-record'){t='Your first-week notebook';b=Onboarding.portfolio(s)}
+ else if(Onboarding.active(s)&&k==='settings'){
+  t='Your first week · Settings'
+  b=bt('saves','',Saves.label(),'btn alt')+bt('ai','',AI.label()+' · Local AI','btn alt')+bt('cast','','Cast & behavior','btn alt')+bt('menu','','Save & return to menu','btn ghost')+'<div class="spread"><b>Reduced motion</b>'+bt('reduce','',options.reduce?'On':'Off','btn alt')+'</div><div class="spread"><b>Character voices</b>'+bt('voice','',options.voice===false?'Off':'On','btn alt')+'</div><p class="muted">Interview answers, drafts and lessons save as you work. Authored teaching is available without AI. Training practice does not change your career standing.</p>'
+ }else if(Onboarding.active(s)&&['help','objective','coach'].includes(k)){
+  t='Rae · Your first week'
+  b=item('One task at a time','Read the explanation, try the activity, then compare the feedback. Use Explain this or Show an example whenever you need help. You can type, dictate and revise your own words.')+item('A safe place to learn','The interview leads to an offer with coaching and retries. Monday through Friday use a separate training allocation. Your first assessed assignment begins after the week and explains its normal costs.')+bt('dismiss','','Return to your lesson')
  }else if(k==='cp-map'){t='Career map';b=Campaign.map(s)}
  else if(k==='cp-promote'){t='Your new role';b=Campaign.accept(s)}
  else if(k==='cp-help'){t='Rae Morgan · PM coach';b=Campaign.coach(s)}
@@ -209,20 +223,25 @@ function modal(k,id=''){
  const [name,cost,who,about,answer]=meetings[id];t=name;b='<div class="row">'+face(who,54)+'<div><h3>'+Chat.people[who].name+'</h3><p class="muted">'+Chat.people[who].role+'</p></div></div>'
  b+=k==='meetAsk'?item(time(s.min)+' – '+time(s.min+cost),about)+bt('meet',id,'Start meeting · '+cost+' min'):'<p>“'+answer(s)+'”</p><span class="muted">Saved to your field notes.</span>'+bt('contact',who,'Ask a follow-up')+bt('dismiss','','Back to calendar','btn ghost')
  }
+ if(k==='settings'&&!Onboarding.active(s)&&!parked&&!originalWeek)b+='<div class="row wrap">'+bt('ob-practice','',icon('book',16)+' First-week practice','btn alt')+(s.onboarding||s.career?.onboarding?bt('ob-notebook','',icon('note',16)+' Training notebook','btn alt'):'')+'</div>'
  dialog.innerHTML='<section class="modalBody"><div class="spread"><h2>'+t+'</h2>'+dot('dismiss','close','Close')+'</div>'+b+'</section>'
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;if(k==='team'&&id)requestAnimationFrame(()=>dialog.querySelector('.cu-row[open]')?.scrollIntoView({block:'start'}))
 }
 function render(reset=false){
  const scroll=root.querySelector('.pane')?.scrollTop||0,chatScroll=root.querySelector('.cc-scroll')?.scrollTop||0
+ const lessonScroll=root.querySelector('.ob-shell')?.scrollTop||0
  const active=document.activeElement,focused=active&&root.contains?.(active)?{id:active.id,tag:active.tagName,action:active.dataset?.a,item:active.dataset?.id||'',label:active.getAttribute?.('aria-label'),data:Object.entries(active.dataset||{}),start:active.selectionStart,end:active.selectionEnd,direction:active.selectionDirection,scroll:active.scrollTop}:null
  document.body.classList.toggle('still',!!options.reduce)
- if(screen==='game'){
+ if(screen==='game'&&!Onboarding.active(s)){
   if(!s.story&&!s.campaign){Room.sync(s);Director.handleAlerts(s);Culture.sync(s);Company.tick(s)}
   if((!parked||s.campaign)&&!originalWeek){if(s.phase==='play')People.tick(s);else if(s.people&&!s.people.settled)People.close(s)
    if(s.phase==='done'&&s.people)delete s.people.beforeClose
   }
  }
  root.innerHTML=screen==='menu'?menu():screen==='tour'?Tour.view(s):screen==='cast'?Roster.view(s):game()
+ const lesson=root.querySelector('.ob-shell'),rail=root.querySelector('.ob-sidebar nav'),step=rail?.querySelector('.ob-step-current')
+ if(lesson&&!reset)lesson.scrollTop=lessonScroll
+ if(rail&&step&&rail.scrollWidth>rail.clientWidth)rail.scrollLeft=Math.max(0,step.offsetLeft-rail.offsetLeft-(rail.clientWidth-step.offsetWidth)/2)
  if(focused){
   const candidates=root.querySelectorAll?.('button[data-a],input,textarea,select,a,summary')||[]
   const next=Array.from(candidates).find(el=>!el.disabled&&(focused.id?el.id===focused.id:focused.action?el.dataset.a===focused.action&&(el.dataset.id||'')===focused.item:focused.data.length?el.tagName===focused.tag&&focused.data.every(([k,v])=>el.dataset?.[k]===v):focused.label&&el.getAttribute('aria-label')===focused.label))
@@ -230,12 +249,13 @@ function render(reset=false){
   else{const target=root.querySelector('h1')||root.querySelector('main h2')||root.querySelector('main');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}}
  }
  Mic.sync()
- if(!s.story&&!s.campaign)Flow.sync(s,screen,options)
+ if(!s.story&&!s.campaign&&!Onboarding.active(s))Flow.sync(s,screen,options)
  Floor.sync(s,screen,options)
  if(!reset){let el=root.querySelector('.pane');if(el)el.scrollTop=scroll;el=root.querySelector('.cc-scroll');if(el)el.scrollTop=chatScroll}
  save()
  const problem=deviceProblem()
  if(problem){Agents.stop(s);if(!dialog.open&&!AI.busy)modal(problem);return}
+ if(Onboarding.active(s)){Agents.stop(s);return}
  if(s.campaign){
    if(screen==='game'&&!s.campaign.done&&!dialog.open){
      const shift=s,run=s.campaign,live=()=>s===shift&&run===s.campaign&&!run.done&&screen==='game'
@@ -268,16 +288,17 @@ function render(reset=false){
 // A phone conversation or a dialog never opens another modal on dismissal.
 let lastPrompt=null
 function nextNotice(){
- if(deviceProblem()||s.campaign||s.story||dialog.open||AI.busy||screen!=='game'||s.phase!=='play'||Mic.active())return
+ if(deviceProblem()||Onboarding.active(s)||s.campaign||s.story||dialog.open||AI.busy||screen!=='game'||s.phase!=='play'||Mic.active())return
  if(['trace','chat','call','log'].includes(s.page))return
  if(lastPrompt?.state===s&&lastPrompt.minute===s.min)return
  Director.nextAlert(s)
  if(!dialog.open)Career.alert(s)
  if(dialog.open)lastPrompt={state:s,minute:s.min}
 }
-window.G={say:Flow.say,cue:Flow.cue,go,save,render,gain,spend,record,toast,icon,face,esc,time,modal,bond:k=>Director.bond(s,k),relate:(...args)=>Director.relate(s,...args)}
+window.G={say:Flow.say,cue:Flow.cue,go,save,render,gain,spend,record,toast,icon,face,esc,time,modal,calendarWeek,isCurrent:state=>state===s,bond:k=>Director.bond(s,k),relate:(...args)=>Director.relate(s,...args)}
 function launch(){
  Debrief.reset();s.started=true;screen='game'
+ if(Onboarding.active(s))return
  if(s.campaign){Reach.migrate(s);return}
  if(s.mix&&!s.assignment)Story.draw(s)
  Career.init(s)
@@ -286,6 +307,28 @@ function launch(){
  if(s.phase!=='play')s.page='plan'
  else if(s.intro<3){s.intro=3;s.page='incident';Flow.cue('message')}
  if(failed)toast('Local saving unavailable. Keep this tab open.')
+}
+function beginOnboarding(practice=false){
+ Agents.stop(s);Flow.hush();Mic.leave()
+ Onboarding.begin(s,{practice});s.started=true;screen='game';dialog.close()
+}
+function finishOnboarding(){
+ const o=s.onboarding
+ if(!o||o.handedOff||!['complete','skipped'].includes(o.status))return
+ if(parked){s=parked;parked=null;screen='menu';return}
+ const introduction=Onboarding.carry(s)
+ Career.init(s)
+ s.career.onboarding=introduction
+ const trained=introduction.status==='complete'&&introduction.completedDays===5
+ s.career.onboardingOffset=trained?1:0
+ if(trained){
+  const memory='We worked together during your supervised first week on the saved concert listing. You used coaching; this assignment needs fresh evidence.'
+  const staff=Object.fromEntries(['javi','camila','alex'].map(k=>[k,{trust:0,links:{},memory,returning:false}]))
+  s.career.teamMemory={id:'onboarding',staff}
+  s.career.office??={}
+  s.career.office.last={...s.career.office.last,...Object.fromEntries(Object.keys(staff).map(k=>[k,memory]))}
+ }
+ s.mix=true;launch();o.handedOff=true
 }
 function action(a,id){
  if(a==='dismiss'&&dialogKey.startsWith('device-')){dialog.close();return false}
@@ -330,6 +373,20 @@ function action(a,id){
    if(a==='saves'){modal('saves');return false}
    return Saves.act(s,a.slice(5),id)
  }
+ if(a==='ob-new'&&screen==='menu'&&!s.started&&!parked&&!originalWeek){beginOnboarding();return}
+ if(a==='ob-practice'&&!parked&&!originalWeek&&!Onboarding.active(s)){
+  const career=s;Agents.stop(career);Flow.hush();parked=career;s=fresh();s.player=career.player;s.roster=JSON.parse(JSON.stringify(career.roster||{}));s.castNotes=JSON.parse(JSON.stringify(career.castNotes||{}));beginOnboarding(true);return
+ }
+ if(a==='ob-notebook'&&!Onboarding.active(s)){modal('onboarding-record');return false}
+ if(Onboarding.active(s)){
+  if(a.startsWith('ob-')){
+   const handled=Onboarding.select(s,a,id)
+   if(handled&&['ob-start-career','ob-skip-career'].includes(a))finishOnboarding()
+   return handled
+  }
+  const allowed=['start','menu','settings','help','objective','coach','ai','ai-connect','cast','cast-exit','tour','dismiss']
+  if(!allowed.includes(a)&&!a.startsWith('roster-')&&!a.startsWith('tour-'))return false
+ }
  if(a==='cp-map'&&!parked&&!originalWeek){modal('cp-map');return false}
  if(a==='cp-promote'&&Campaign.canEnter(s)&&!parked&&!originalWeek){modal('cp-promote');return false}
  if(a==='cp-join'&&Campaign.canEnter(s)&&!parked&&!originalWeek){
@@ -347,7 +404,7 @@ function action(a,id){
      Campaign.startWeek(s);return
    }
    if(a==='cp-reset'&&x.done&&(x.review.fired||x.review.champion)&&!x.practice){
-     const old=s;s=fresh();Career.inherit(old,s);s.roster=old.roster;s.studio=old.studio;s.castNotes=old.castNotes;s.independent=old.independent;s.mix=true;launch();return
+     const old=s;s=fresh();Career.inherit(old,s);s.roster=old.roster;s.studio=old.studio;s.castNotes=old.castNotes;s.independent=old.independent;if(old.onboarding||old.career?.onboarding)beginOnboarding();else{s.mix=true;launch()}return
    }
    return Campaign.act(s,a.slice(3),id)
  }
@@ -422,7 +479,7 @@ function action(a,id){
  if(a.startsWith('sense-'))return Sense.act(a,id,s)
  if(a.startsWith('proto-'))return Prototype.act(a,id,s)
  if(a.startsWith('work-'))return Work.act(a,id,s)
- if(a==='ai-connect')return AI.connect(id)
+ if(a==='ai-connect'){if(Onboarding.active(s))Onboarding.invalidateCoach(s);return AI.connect(id)}
  if(a==='room'){modal('room');return}
  if(a==='holdMeeting')return Room.hold(s)
  if(a==='mentor-send')return Director.ask(s)
@@ -444,9 +501,11 @@ function action(a,id){
     }
  }
  s.roster=old.roster;s.castNotes=old.castNotes;s.studio=old.studio;s.lastReport=old.phase==='done'&&!old.story?{variant:old.variant,independent:old.independent,ending:old.weekHandoff,scores:Plan.report(old).scores.map(r=>r.n)}:old.lastReport
+ if(!old.careerResult?.ended&&old.onboarding)s.onboarding=JSON.parse(JSON.stringify(old.onboarding))
  s.independent=document.getElementById('solo-run')?.checked??!!old.independent;
  if(!old.careerResult?.ended&&document.getElementById('carry')?.checked){if(!old.story){s.relations=Director.carry(old);s.culture=Culture.carry(old)}}
  else if(s.career&&document.getElementById('carry'))delete s.career.teamMemory
+ if(old.careerResult?.ended&&(old.onboarding||old.career?.onboarding)){beginOnboarding();return}
  launch();return}
  if(a.startsWith('chat-'))return Chat.act(a,id,s)
  if(a.startsWith('plan-'))return Plan.act(a,id,s)
@@ -470,6 +529,7 @@ function action(a,id){
  }
 }
 document.addEventListener('input',e=>{
+ if(Onboarding.active(s)&&typeof e.target?.dataset?.obField==='string'){Onboarding.input(s,e.target.dataset.obField,e.target.value);save();return}
  if(screen==='cast'&&e.target?.dataset?.portray&&Object.hasOwn(s.roster||{},e.target.dataset.portray)){
    const k=e.target.dataset.portray
    s.castNotes??={};s.castNotes[k]=e.target.value.slice(0,160);save()
@@ -492,11 +552,11 @@ document.addEventListener('click',e=>{
  Mic.leave()
  if(a==='listen'){Flow.say(id,b.dataset.words,true);return}
  if(a==='nav'||a==='contact'||a==='tool'||a==='go')Flow.cue('tap')
- let old=s.page+'-'+s.tool+'-'+s.contact+'-'+s.phase+'-'+screen
+ let old=s.page+'-'+s.tool+'-'+s.contact+'-'+s.phase+'-'+screen+'-'+onboardingLocation()
  onTurn=true;sessionToast=[]
  try{
  let result=action(a,id)
- if(result!==false)render(Campaign.scroll(a)||a.startsWith('story-')&&Story.scroll(a)||old!==s.page+'-'+s.tool+'-'+s.contact+'-'+s.phase+'-'+screen||a==='nav'||a==='tab'||a==='ending-tab'||a==='ending-ai'||a==='quick-start'||a==='floor-open'||a==='career-sign'||a.startsWith('city-'))
+ if(result!==false)render(a==='ob-help'||a==='ob-interview-help'||Campaign.scroll(a)||a.startsWith('story-')&&Story.scroll(a)||old!==s.page+'-'+s.tool+'-'+s.contact+'-'+s.phase+'-'+screen+'-'+onboardingLocation()||a==='nav'||a==='tab'||a==='ending-tab'||a==='ending-ai'||a==='quick-start'||a==='floor-open'||a==='career-sign'||a.startsWith('city-'))
  }finally{onTurn=false;if(sessionToast.length)toast(sessionToast.join(' • '))}
 })
 dialog.addEventListener('close',()=>{if(!dialog.open||dialogKey!=='people')Flow.leaveHR();Mic.sync();Floor.sync(s,screen,options)})
@@ -508,8 +568,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&Mic.active()){e.preventDefault();Mic.leave();return}
  if(dialog.open||AI.busy||e.target.closest('input,textarea,select,button,a,summary')||e.metaKey||e.ctrlKey||e.altKey)return
  if(e.key==='Escape'){e.preventDefault();modal('settings');return}
- if(e.key==='Enter'&&screen==='menu'){e.preventDefault();if(!s.started)s.mix=true;launch();render(true)}
- else if(!s.story&&!s.campaign&&screen==='game'&&s.phase==='play'&&/^[1-8]$/.test(e.key)){action('nav',nav[Number(e.key)-1][0]);render(true)}
+ if(e.key==='Enter'&&screen==='menu'){e.preventDefault();if(!s.started)beginOnboarding();else launch();render(true)}
+ else if(!Onboarding.active(s)&&!s.story&&!s.campaign&&screen==='game'&&s.phase==='play'&&/^[1-8]$/.test(e.key)){action('nav',nav[Number(e.key)-1][0]);render(true)}
 })
 // Block stale-tab edits before feature listeners can mutate any campaign state.
 for(const type of ['input','change','drop','keydown'])document.addEventListener(type,e=>{

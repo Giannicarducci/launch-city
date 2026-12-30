@@ -15,7 +15,8 @@ const b=(a,id,t,cls,dis)=>btn('cp-'+a,id,t,cls,dis),primary='cp-btn cp-primary'
 const capline=t=>'<div class="cp-cap">'+e(t)+'</div>'
 const info=(title,t)=>'<h3>'+e(title)+'</h3><p>'+e(t)+'</p>'
 const say=(k,line,subtitle='')=>'<div class="cp-quote">'+f(k,45)+'<div><b>'+e(name(k))+'</b><small>'+e(subtitle||Company.cast[k]?.[1])+'</small><p>'+e(line)+'</p></div>'+btn('listen',k,G.icon('sound',17),'cp-voice" aria-label="Listen to '+e(name(k))+'" data-words="'+e(line))+'</div>'
-const stamp=(week,step)=>'W'+week+' · '+['Mon','Tue','Wed','Thu','Fri'][cap(step,0,4)]
+const calendarWeek=(s,n)=>Number(n)+(s?.career?.onboardingOffset===1?1:0)
+const stamp=(week,step,s)=>'W'+calendarWeek(s,week)+' · '+['Mon','Tue','Wed','Thu','Fri'][cap(step,0,4)]
 const topics=['Business case','Delivery','Guardrails','Decision']
 function canEnter(s){return !s.campaign&&s.phase==='done'&&!s.careerResult?.ended&&s.career?.rank>=1&&!s.quick&&!s.retry}
 function unlocked(s){return s.campaign?.level|| (canEnter(s)?Math.min(5,s.career.rank+1):1)}
@@ -228,17 +229,17 @@ function ship(s){
  G.cue(qualify&&!fired?'win':'alert')
  return true
 }
-function sample(v){
- return ['LEVEL '+v.level+' · '+v.role+' · Week '+v.week,v.mission+' / '+v.artifact,v.objective,'Sources',...v.evidence,'Decisions',...v.decisions.map(d=>[d.title,d.label,d.note,d.why].filter(Boolean).join(' — ')),'Workbench',...v.lines,v.summary,'Team decisions',...(v.team.length?v.team:['No recorded interventions.']),'Handoff · '+v.owner,'Source · '+v.source,'Measure · '+v.metric,'Next · '+v.next,'Review · '+v.title+' · '+v.score+'/18',v.outcome,v.company,...v.needs].join('\n\n')
+function sample(v,s){
+ return ['LEVEL '+v.level+' · '+v.role+' · Week '+calendarWeek(s,v.week),v.mission+' / '+v.artifact,v.objective,'Sources',...v.evidence,'Decisions',...v.decisions.map(d=>[d.title,d.label,d.note,d.why].filter(Boolean).join(' — ')),'Workbench',...v.lines,v.summary,'Team decisions',...(v.team.length?v.team:['No recorded interventions.']),'Handoff · '+v.owner,'Source · '+v.source,'Measure · '+v.metric,'Next · '+v.next,'Review · '+v.title+' · '+v.score+'/18',v.outcome,v.company,...v.needs].join('\n\n')
 }
 function exportText(s,all){
  const x=s.campaign
  const first=s.firstJob
- return ['LAUNCH CITY   /   '+s.player+'   /   SIMULATED PM PORTFOLIO',...(all&&first?['Level 1',...first.history.map(v=>'W'+v.n+' · '+v.title+' · '+v.subtitle),first.trail]:[]),...(all?x.history:[x.review]).filter(Boolean).map(sample)].filter(Boolean).join('\n\n——————————————\n\n')
+ return ['LAUNCH CITY   /   '+s.player+'   /   SIMULATED PM PORTFOLIO',...(all&&first?['Level 1',...first.history.map(v=>'W'+calendarWeek(s,v.n)+' · '+v.title+' · '+v.subtitle),first.trail]:[]),...(all?x.history:[x.review]).filter(Boolean).map(v=>sample(v,s))].filter(Boolean).join('\n\n——————————————\n\n')
 }
 function download(s,all){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([exportText(s,all)],{type:'text/plain;charset=utf-8'}))
- a.href=url;a.download=all?'Launch-City-Portfolio.txt':'Launch-City-Week-'+s.campaign.week+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
+ a.href=url;a.download=all?'Launch-City-Portfolio.txt':'Launch-City-Week-'+calendarWeek(s,s.campaign.week)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
 // Never serialize a message while the player is still composing it.
 const questions=new WeakMap()
@@ -314,7 +315,7 @@ function brief(s){
  if(!row)return '<div class="cp-box">'+info('Your decisions are signed','Finish the Workbench, resolve the social response and file your handoff.')+b('tab','file','Review handoff',primary)+'</div>'
  const memo=!LivingCo.available(s,row.k)
  const split=s.world.interventions.find(z=>z.week===x.week&&z.id.endsWith('-share'))
- return '<section class="cp-box">'+capline(stamp(x.week,x.step)+'  /  Decision '+(x.step+1)+' of 4')+'<h2>'+e(row.title)+'</h2>'+say(row.k,row.prompt,memo?'Memo on file':'')+
+ return '<section class="cp-box">'+capline(stamp(x.week,x.step,s)+'  /  Decision '+(x.step+1)+' of 4')+'<h2>'+e(row.title)+'</h2>'+say(row.k,row.prompt,memo?'Memo on file':'')+
  (split&&split.k===row.k?'<p class="cp-note">You agreed to share the opening. '+e(name(row.k))+' is giving you the floor for this decision.</p>':'')+
  (!s.independent&&!x.read.length?'<div class="cp-note">Read two sources and lead a team action before Friday. Each signed decision moves the company forward one day. '+b('tab','evidence','Open evidence','cp-link')+'</div>':'')+
  x.order[x.step].map((idx,j)=>'<button type="button" class="cp-option" data-a="cp-pick" data-id="'+x.step+'-'+j+'" aria-pressed="'+(idx===x.pending)+'"><i>'+String.fromCharCode(65+j)+'</i><span>'+e(row.options[idx].label)+'</span></button>').join('')+
@@ -341,16 +342,16 @@ function people(s){
 }
 function feed(s,limit=5){
  const a=LivingCo.feed(s).slice(-limit).reverse()
- return '<section class="cp-box cp-feed"><div class="cp-row"><h2>Office wire</h2>'+b('tab','company','All activity','cp-link')+'</div>'+a.map(v=>'<div class="cp-post">'+f(v.k,33)+'<div><small>'+e(name(v.k))+(v.to?' to '+e(name(v.to)):'')+' · '+stamp(v.week,v.step)+'</small><p>'+e(v.text)+'</p></div></div>').join('')+'</section>'
+ return '<section class="cp-box cp-feed"><div class="cp-row"><h2>Office wire</h2>'+b('tab','company','All activity','cp-link')+'</div>'+a.map(v=>'<div class="cp-post">'+f(v.k,33)+'<div><small>'+e(name(v.k))+(v.to?' to '+e(name(v.to)):'')+' · '+stamp(v.week,v.step,s)+'</small><p>'+e(v.text)+'</p></div></div>').join('')+'</section>'
 }
 function company(s){
  const w=s.world
- return '<div><section class="cp-box">'+capline('Markets & operations')+'<h2>'+e(w.competitor.name)+' · '+w.competitor.share+'% market share</h2><p>'+e(w.competitor.last)+'</p><h3>Running in parallel</h3>'+w.projects.map(p=>'<div class="cp-record"><div class="cp-row"><b>'+e(p.name)+'</b><b>'+p.progress+'%</b></div><progress value="'+p.progress+'" max="100"></progress><small>'+e(name(p.owner))+' · Due week '+p.due+'</small></div>').join('')+
+ return '<div><section class="cp-box">'+capline('Markets & operations')+'<h2>'+e(w.competitor.name)+' · '+w.competitor.share+'% market share</h2><p>'+e(w.competitor.last)+'</p><h3>Running in parallel</h3>'+w.projects.map(p=>'<div class="cp-record"><div class="cp-row"><b>'+e(p.name)+'</b><b>'+p.progress+'%</b></div><progress value="'+p.progress+'" max="100"></progress><small>'+e(name(p.owner))+' · Due week '+calendarWeek(s,p.due)+'</small></div>').join('')+
  '<h3>Operating ledger</h3>'+w.ledger.slice(-14).reverse().map(row=>'<div class="cp-entry"><span>'+e(row.label)+'</span><small>'+e(Object.entries(row.net).filter(([k,v])=>v).map(([k,v])=>k+' '+(v>0?'+':'')+v).join(' · ')||'No change')+'</small></div>').join('')+'</section></div>'+feed(s,35)
 }
 function aside(s){
  const x=s.campaign,c=scenario(s),lab=mod(s).result(s)
- return '<aside class="cp-side"><section class="cp-box">'+capline('Week '+x.week+' · Your brief')+'<h3>'+e(c.objective)+'</h3>'+
+ return '<aside class="cp-side"><section class="cp-box">'+capline('Week '+calendarWeek(s,x.week)+' · Your brief')+'<h3>'+e(c.objective)+'</h3>'+
  [['evidence',x.read.length>=2,'Evidence',x.read.length+' / 4'],['team',workcount(s)>=1,'Team actions',workcount(s)],['desk',x.step===4,'Decisions',x.step+' / 4'],['lab',lab.complete,'Workbench',lab.complete?'Ready':'Open'],['file',x.done,'Handoff',x.done?'Filed':'Draft']].map(([id,on,t,v])=>b('tab',id,'<span>'+(on?'✓ ':'')+t+'</span><b>'+v+'</b>','cp-check'+(on?' cp-good':''))).join('')+standard(s)+'</section>'+feed(s,4)+'</aside>'
 }
 function handoff(s){
@@ -371,7 +372,7 @@ function portfolio(s){
  const x=s.campaign,h=s.firstJob
  return '<section class="cp-box">'+capline('Simulated work samples')+'<div class="cp-row"><h2>Career portfolio</h2>'+b('export','all','Save portfolio',primary,!x.history.length&&!h)+'</div>'+
  (h?'<details><summary>First Monday · '+h.week+' reviews</summary><pre>'+e(h.trail)+'</pre></details>':'')+
- (x.history.length?x.history.slice().reverse().map(v=>'<details><summary>'+e(stamp(v.week,4)+' · '+v.artifact+' · '+v.score+'/18')+'</summary><pre>'+e(sample(v))+'</pre></details>').join(''):'<p>Your first new sample appears after you file a handoff.</p>')+'</section>'
+ (x.history.length?x.history.slice().reverse().map(v=>'<details><summary>'+e(stamp(v.week,4,s)+' · '+v.artifact+' · '+v.score+'/18')+'</summary><pre>'+e(sample(v,s))+'</pre></details>').join(''):'<p>Your first new sample appears after you file a handoff.</p>')+'</section>'
 }
 function review(s){
  const x=s.campaign,r=x.review,p=s.career,done=r.fired||r.champion
@@ -408,7 +409,7 @@ function view(s){
  if(x.reach)items.splice(x.done?1:3,0,['reach',x.reach.post&&!Reach.ready(s)?'Social •':'Social'])
  const wide=['lab','portfolio'].includes(tab),hero=tab==='desk'&&!x.step
  const body=tab==='reach'&&x.reach?Reach.view(s):tab==='review'?review(s):tab==='team'?people(s):tab==='lab'?'<div>'+(x.level>=4?'<p class="cp-note">The team reserve covers weekly operations. This '+['staffing','portfolio','deal','recovery','charter'][x.level-4]+' budget is separate. Friday posts a limited credit or charge to your team.</p>':'')+charter(s)+mod(s).view(s)+'</div>':tab==='file'?handoff(s):tab==='company'?company(s):tab==='portfolio'?portfolio(s):tab==='evidence'?evidence(s):brief(s)
- const phase=x.done?'Review':stamp(x.week,x.step)
+ const phase=x.done?'Review':stamp(x.week,x.step,s)
  return '<div class="cp-screen"><header class="cp-bar"><div class="cp-logo">AFTERGLOW<small>'+(x.practice?'Practice':'Level '+num(x.level))+' · '+e(phase)+'</small></div><div class="cp-title">'+e(roles[x.level])+'<small>'+e(pay[x.level]?money(pay[x.level])+' / year':'Equity & runway')+' · '+s.career.rep+' reputation</small></div><div class="cp-options">'+People.badge(s)+b('help','',f('mentor',26)+'<span>Advice</span>','cp-coach')+btn('settings','',G.icon('gear',21),'cp-gear" aria-label="Settings')+'</div></header>'+
  '<nav class="cp-nav" aria-label="Work areas">'+items.map(([id,t])=>b('tab',id,t,tab===id?'current':'')).join('')+'</nav>'+
  '<main class="pane cp-pane"><div class="cp-width">'+
