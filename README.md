@@ -1,5 +1,13 @@
 # Launch City · Afterglow · Eight-level career
 
+**[▶ Play Launch City — download the latest game](https://github.com/Giannicarducci/launch-city/releases/latest/download/Launch-City-Career.html)** · [Release notes](https://github.com/Giannicarducci/launch-city/releases/latest)
+
+Your first day as a product manager at Afterglow starts with a coached interview and five days of hands-on training, then grows into an eight-level career with team relationships and business consequences. No previous PM experience, installation, sign-in or paid service is required for Guided mode.
+
+1. Download the standalone HTML using **Play Launch City** above.
+2. Open it in a current desktop Chrome browser and choose **Start career**.
+3. Try the interview and first training day. If anything is confusing, report it in [GitHub Issues](https://github.com/Giannicarducci/launch-city/issues/new/choose). We are looking for honest feedback from our first five independent players.
+
 Contributors are welcome. See [Contributing](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and the [issue tracker](https://github.com/Giannicarducci/launch-city/issues) for ways to participate.
 
 Start by opening the standalone HTML in a current desktop Chrome browser. The source version also runs from dist/index.html. No account or paid service is required. Keep the same file location and browser profile for the best chance of resuming local saves. Changing location, clearing browser data or private browsing can affect saved work. The original release has a separate save.
